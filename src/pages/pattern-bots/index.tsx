@@ -387,15 +387,11 @@ const PatternBots = observer(() => {
             <PageBackdrop />
             <ToolHero
                 eyebrow={localize('Vindolar · Bots')}
-                title={localize('Premium AI Bots')}
-                subtitle={localize('Preset digit-pattern bots. Each one explains exactly when it trades.')}
+                title={localize('Membership Bots')}
+                subtitle={localize('Premium automated strategies — unlock with purchase.')}
             />
-            {/* Bots the owner publishes for this page (Bot Builder bots); hidden when empty. */}
-            <BotLibrary
-                collection='premium-ai'
-                heading={localize('Premium AI bot library')}
-                card_label='Premium AI bot'
-            />
+            {/* Membership cards the owner publishes (price, features, Purchase / View); hidden when empty. */}
+            <BotLibrary collection='premium-ai' card_label='Membership bot' />
             <p className='vd-page__note'>
                 {localize(
                     'These bots follow fixed rules on recent digits and switch to a recovery rule after a loss. Digits are random, so no pattern guarantees a win — use the stop loss.'

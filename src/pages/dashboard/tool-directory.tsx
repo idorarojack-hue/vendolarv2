@@ -52,13 +52,13 @@ const TOOLS: TTool[] = [
     { key: 'MANUAL_TRADER', name: 'Manual Trader', description: 'Place trades yourself with full control and live payouts.', action: 'Trade', tone: 'pink', Icon: LabelPairedHandGestureTapRightCaptionRegularIcon, categories: ['Trading'] },
     { key: 'BULK_TRADER', name: 'Bulk Trader', description: 'Place several contracts in one go.', action: 'Open', tone: 'teal', Icon: LabelPairedSquareListCaptionRegularIcon, categories: ['Trading'] },
     { key: 'AUTOMATED', name: 'Automated', description: 'Hands-free rules: “if this happens, trade that”.', action: 'Open', tone: 'purple', Icon: LabelPairedSlidersCaptionRegularIcon, categories: ['Automation'] },
-    { key: 'PATTERN_BOTS', name: 'Premium AI Bots', description: 'Eight preset digit-pattern bots with stop-loss limits.', action: 'View', tone: 'amber', Icon: LabelPairedChartLineUpDownCaptionRegularIcon, categories: ['Automation'] },
+    { key: 'PATTERN_BOTS', name: 'Membership Bots', description: 'Premium automated strategies, plus preset digit-pattern bots with stop-loss limits.', action: 'View', tone: 'amber', Icon: LabelPairedChartLineUpDownCaptionRegularIcon, categories: ['Automation'] },
     { key: 'HEDGING_TOOL', name: 'Hedging', description: 'Balance positions and see every outcome before you buy.', action: 'Open', tone: 'teal', Icon: LabelPairedShieldCheckCaptionRegularIcon, categories: ['Trading', 'Risk Management'] },
     { key: 'RECOVERY_TRADER', name: 'TickPulse', description: 'Switch market after a loss, always inside your stop loss.', action: 'Open', tone: 'orange', Icon: LabelPairedArrowsRotateCaptionRegularIcon, categories: ['Automation', 'Risk Management'] },
     { key: 'AUTO_STRATEGIES', name: 'Auto Trading', description: 'Trend and breakout rules for Rise/Fall.', action: 'Open', tone: 'green', Icon: LabelPairedChartTrendUpCaptionRegularIcon, categories: ['Automation'] },
     { key: 'STRATEGY_TESTER', name: 'Confluence AI', description: 'Replay a strategy on real past ticks before risking money.', action: 'Test', tone: 'sky', Icon: LabelPairedLightChartLineUpDownClockCaptionRegularIcon, categories: ['Analysis', 'Risk Management'] },
     { key: 'SIGNALS', name: 'Signal AI', description: 'Watch one market or every market and read the last ticks in a live log.', action: 'Analyze', tone: 'pink', Icon: LabelPairedSignalCaptionRegularIcon, categories: ['Analysis'] },
-    { key: 'QUICK_BOT', name: 'Membership Bots', description: 'Premium automated strategies, plus a simple form to build your own bot.', action: 'Build', tone: 'red', Icon: LabelPairedGaugeMaxCaptionRegularIcon, categories: ['Automation'] },
+    { key: 'QUICK_BOT', name: 'Premium Bots', description: 'Fill in a short form and get a working bot.', action: 'Build', tone: 'red', Icon: LabelPairedGaugeMaxCaptionRegularIcon, categories: ['Automation'] },
     { key: 'REPORTS', name: 'Reports', description: 'Profit table, statement and your daily loss limit.', action: 'View', tone: 'blue', Icon: LabelPairedFileChartColumnCaptionRegularIcon, categories: ['Risk Management'] },
 ];
 

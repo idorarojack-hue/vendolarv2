@@ -15,7 +15,7 @@ const tabForSession = (id: string) => {
     if (id === 'bulk-trader') return { tab: DBOT_TABS.BULK_TRADER, tool: 'Bulk Trader' };
     if (id === 'market-scanner') return { tab: DBOT_TABS.MARKET_SCANNER, tool: 'Pulse AI Scanner' };
     if (id.startsWith('automated-')) return { tab: DBOT_TABS.AUTOMATED, tool: 'Automated' };
-    if (id.startsWith('pattern-')) return { tab: DBOT_TABS.PATTERN_BOTS, tool: 'Premium AI Bots' };
+    if (id.startsWith('pattern-')) return { tab: DBOT_TABS.PATTERN_BOTS, tool: 'Membership Bots' };
     if (id.startsWith('auto-')) return { tab: DBOT_TABS.AUTO_STRATEGIES, tool: 'Auto Trading' };
     return { tab: DBOT_TABS.DASHBOARD, tool: '' };
 };

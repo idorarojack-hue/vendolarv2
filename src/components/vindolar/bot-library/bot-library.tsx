@@ -30,9 +30,9 @@ import './bot-library.scss';
 
 export const COLLECTION_NAMES: Record<TBotCollection, string> = {
     free: 'Free Bots',
-    premium: 'Membership Bots',
-    'premium-ai': 'Premium AI Bots',
-    'premium-ai-presets': 'Premium AI presets',
+    premium: 'Premium Bots',
+    'premium-ai': 'Membership Bots',
+    'premium-ai-presets': 'Membership Bots presets',
 };
 
 /** The tab each list lives on (where "Load bot" errors send the user back to). */
@@ -82,8 +82,9 @@ type TDraft = {
     card: TMembershipDraft;
 };
 
-/** The list whose cards are sales cards (price, features, Purchase / View). */
-const MEMBERSHIP_COLLECTION: TBotCollection = 'premium';
+/** Lists whose cards are sales cards (price, features, Purchase / View): Membership Bots, and Premium Bots, which had them first. */
+const SALES_CARD_COLLECTIONS: TBotCollection[] = ['premium-ai', 'premium'];
+const hasSalesCards = (collection: TBotCollection) => SALES_CARD_COLLECTIONS.includes(collection);
 
 const toDraft = (collection: TBotCollection, bot?: TStoredBot): TDraft => ({
     source: 'workspace',
@@ -137,7 +138,7 @@ const BotEditor = ({
         }));
     };
     const is_template = Boolean(bot?.config);
-    const is_membership = (bot ? collection : draft.destination) === MEMBERSHIP_COLLECTION;
+    const is_membership = hasSalesCards(bot ? collection : draft.destination);
     const set =
         (key: keyof TDraft) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
             const value = e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value;
@@ -818,7 +819,7 @@ const BotLibrary = observer(({ collection, heading, empty_text, card_label }: TB
 
             <div
                 className={classNames('vd-page__grid vd-preset-grid', {
-                    'vd-member-grid': collection === MEMBERSHIP_COLLECTION,
+                    'vd-member-grid': hasSalesCards(collection),
                 })}
             >
                 {bots.map((bot, index) => {
@@ -860,14 +861,14 @@ const BotLibrary = observer(({ collection, heading, empty_text, card_label }: TB
                             >
                                 ↓
                             </button>
-                            {collection === MEMBERSHIP_COLLECTION && (bot.xml || bot.xml_url || bot.config) && (
+                            {hasSalesCards(collection) && (bot.xml || bot.xml_url || bot.config) && (
                                 <button type='button' disabled={!!loading} onClick={() => loadIntoBuilder(bot)}>
                                     {localize('Open bot')}
                                 </button>
                             )}
                         </div>
                     );
-                    if (collection === MEMBERSHIP_COLLECTION) {
+                    if (hasSalesCards(collection)) {
                         return (
                             <MembershipCard
                                 key={bot.id}

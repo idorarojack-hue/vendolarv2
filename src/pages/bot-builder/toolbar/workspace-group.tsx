@@ -85,7 +85,7 @@ const WorkspaceGroup = observer(() => {
                 />
                 {is_admin && (
                     <ToolbarIcon
-                        popover_message={localize('Publish bot (Free, Premium or Premium AI)')}
+                        popover_message={localize('Publish bot (Free, Premium or Membership)')}
                         icon={
                             <span
                                 className='toolbar__icon'

@@ -137,224 +137,223 @@ const QuickBot = observer(() => {
             <PageBackdrop />
             <ToolHero
                 eyebrow={localize('Vindolar · Bots')}
-                title={localize('Membership Bots')}
-                subtitle={localize('Premium automated strategies — unlock with purchase.')}
+                title={localize('Premium Bots')}
+                subtitle={localize(
+                    'Build a bot from a simple form. It opens in the Bot Builder, where you can check or change every block.'
+                )}
             />
-            {/* Membership cards the owner publishes (price, features, Purchase / View); hidden when empty. */}
-            <BotLibrary collection='premium' card_label='Membership bot' />
+            {/* Ready-made premium bots the owner publishes; hidden when empty. */}
+            <BotLibrary collection='premium' heading={localize('Premium bot library')} card_label='Premium bot' />
 
-            <details className='vd-quick-form'>
-                <summary>{localize('Build your own bot from a simple form')}</summary>
-                <div className='vd-page__columns'>
-                    <section className='vd-card'>
-                        <h3 className='vd-card__title'>{localize('Trade parameters')}</h3>
-                        <div className='vd-row'>
-                            <MarketSelect value={config.symbol} onChange={symbol => update({ symbol })} />
-                            <label className='vd-number'>
-                                <span className='vd-field__label'>{localize('Trade type')}</span>
-                                <select
-                                    className='vd-select'
-                                    value={config.tradetype}
-                                    onChange={e => {
-                                        const next = TRADE_TYPES.find(t => t.id === e.target.value) ?? TRADE_TYPES[1];
-                                        update({
-                                            tradetype: next.id,
-                                            contract: next.contracts[0].value,
-                                            duration: next.id === 'callput' ? 5 : 1,
-                                        });
-                                    }}
-                                >
-                                    {TRADE_TYPES.map(t => (
-                                        <option key={t.id} value={t.id}>
-                                            {localize(t.label)}
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
-                        </div>
-                        <div className='vd-number'>
-                            <span className='vd-field__label'>{localize('Purchase')}</span>
-                            <div className='vd-chip-select'>
-                                {trade_type.contracts.map(c => (
-                                    <button
-                                        key={c.value}
-                                        type='button'
-                                        className={classNames({ 'is-active': config.contract === c.value })}
-                                        onClick={() => update({ contract: c.value })}
-                                    >
-                                        {localize(c.label)}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-                        <div className='vd-row'>
-                            {trade_type.has_digit && (
-                                <NumberField
-                                    label={localize('Prediction digit')}
-                                    value={config.prediction ?? 4}
-                                    min={digit_min}
-                                    max={digit_max}
-                                    decimals={0}
-                                    onChange={prediction => update({ prediction })}
-                                />
-                            )}
-                            <NumberField
-                                label={localize('Duration (ticks)')}
-                                value={config.duration}
-                                min={1}
-                                max={10}
-                                decimals={0}
-                                onChange={duration => update({ duration })}
-                            />
-                            <NumberField
-                                label={localize('Stake')}
-                                unit='USD'
-                                value={config.stake}
-                                min={0.35}
-                                onChange={stake => update({ stake })}
-                            />
-                        </div>
-
-                        <h3 className='vd-card__title'>{localize('Bot parameters')}</h3>
-                        <div className='vd-number'>
-                            <label className='vd-field__label' htmlFor='vd-quick-bot-system'>
-                                {localize('Stake system')}
-                            </label>
+            <div className='vd-page__columns'>
+                <section className='vd-card'>
+                    <h3 className='vd-card__title'>{localize('Trade parameters')}</h3>
+                    <div className='vd-row'>
+                        <MarketSelect value={config.symbol} onChange={symbol => update({ symbol })} />
+                        <label className='vd-number'>
+                            <span className='vd-field__label'>{localize('Trade type')}</span>
                             <select
-                                id='vd-quick-bot-system'
                                 className='vd-select'
-                                value={config.strategy}
-                                onChange={e => update({ strategy: e.target.value as TStrategyKey })}
+                                value={config.tradetype}
+                                onChange={e => {
+                                    const next = TRADE_TYPES.find(t => t.id === e.target.value) ?? TRADE_TYPES[1];
+                                    update({
+                                        tradetype: next.id,
+                                        contract: next.contracts[0].value,
+                                        duration: next.id === 'callput' ? 5 : 1,
+                                    });
+                                }}
                             >
-                                {(Object.keys(STRATEGY_LABELS) as TStrategyKey[]).map(key => (
-                                    <option key={key} value={key}>
-                                        {STRATEGY_LABELS[key]}
+                                {TRADE_TYPES.map(t => (
+                                    <option key={t.id} value={t.id}>
+                                        {localize(t.label)}
                                     </option>
                                 ))}
                             </select>
-                            <small className='vd-number__hint'>{localize(STRATEGY_HELP[config.strategy])}</small>
+                        </label>
+                    </div>
+                    <div className='vd-number'>
+                        <span className='vd-field__label'>{localize('Purchase')}</span>
+                        <div className='vd-chip-select'>
+                            {trade_type.contracts.map(c => (
+                                <button
+                                    key={c.value}
+                                    type='button'
+                                    className={classNames({ 'is-active': config.contract === c.value })}
+                                    onClick={() => update({ contract: c.value })}
+                                >
+                                    {localize(c.label)}
+                                </button>
+                            ))}
                         </div>
-                        <div className='vd-row'>
+                    </div>
+                    <div className='vd-row'>
+                        {trade_type.has_digit && (
                             <NumberField
-                                label={localize('Take profit')}
-                                unit='USD'
-                                value={config.profit}
-                                min={0}
-                                onChange={profit => update({ profit })}
+                                label={localize('Prediction digit')}
+                                value={config.prediction ?? 4}
+                                min={digit_min}
+                                max={digit_max}
+                                decimals={0}
+                                onChange={prediction => update({ prediction })}
                             />
-                            <NumberField
-                                label={localize('Stop loss')}
-                                unit='USD'
-                                value={config.loss}
-                                min={0}
-                                onChange={loss => update({ loss })}
-                            />
-                            {uses_size && (
-                                <NumberField
-                                    label={localize('Size (multiplier)')}
-                                    unit='×'
-                                    value={config.size ?? 2}
-                                    min={1.1}
-                                    max={10}
-                                    onChange={size => update({ size })}
-                                />
-                            )}
-                            {uses_unit && (
-                                <NumberField
-                                    label={localize('Unit')}
-                                    value={config.unit ?? 1}
-                                    min={1}
-                                    max={10}
-                                    decimals={0}
-                                    onChange={unit => update({ unit })}
-                                />
-                            )}
-                        </div>
-                        {config.strategy !== 'STRATEGY_1_3_2_6' &&
-                            config.strategy !== 'REVERSE_MARTINGALE' &&
-                            config.strategy !== 'REVERSE_D_ALEMBERT' && (
-                                <div className='vd-row'>
-                                    <label className='vd-switch'>
-                                        <input
-                                            type='checkbox'
-                                            checked={use_max}
-                                            onChange={e => setUseMax(e.target.checked)}
-                                        />
-                                        <span className='vd-switch__track' aria-hidden='true' />
-                                        <span>{localize('Max stake')}</span>
-                                    </label>
-                                    {use_max && (
-                                        <NumberField
-                                            label={localize('Max stake')}
-                                            unit='USD'
-                                            value={config.max_stake ?? 8}
-                                            min={0.35}
-                                            onChange={max_stake => update({ max_stake })}
-                                        />
-                                    )}
-                                </div>
-                            )}
-                    </section>
+                        )}
+                        <NumberField
+                            label={localize('Duration (ticks)')}
+                            value={config.duration}
+                            min={1}
+                            max={10}
+                            decimals={0}
+                            onChange={duration => update({ duration })}
+                        />
+                        <NumberField
+                            label={localize('Stake')}
+                            unit='USD'
+                            value={config.stake}
+                            min={0.35}
+                            onChange={stake => update({ stake })}
+                        />
+                    </div>
 
-                    <aside className='vd-card'>
-                        <h3 className='vd-card__title'>{localize('Your bot')}</h3>
-                        <p className='vd-card__text'>
-                            {localize(
-                                'Buys {{contract}}{{digit}} on {{market}} for {{duration}} tick(s), starting at {{stake}} USD, using {{strategy}}. Stops at +{{tp}} USD profit or -{{sl}} USD loss.',
-                                {
-                                    contract:
-                                        trade_type.contracts.find(c => c.value === config.contract)?.label ??
-                                        config.contract,
-                                    digit: trade_type.has_digit ? ` ${config.prediction}` : '',
-                                    market: config.symbol,
-                                    duration: config.duration,
-                                    stake: config.stake,
-                                    strategy: STRATEGY_LABELS[config.strategy],
-                                    tp: config.profit,
-                                    sl: config.loss,
-                                }
-                            )}
-                        </p>
-                        {problems.map(p => (
-                            <p key={p} className='vd-message vd-message--error'>
-                                {p}
-                            </p>
-                        ))}
-                        {is_real && (
-                            <label className='vd-real-confirm'>
-                                <input type='checkbox' checked={real_ok} onChange={e => setRealOk(e.target.checked)} />
-                                <span>{localize('I understand "Open and run" trades real money.')}</span>
-                            </label>
-                        )}
-                        <button
-                            type='button'
-                            className='vd-primary-button'
-                            disabled={busy || problems.length > 0}
-                            onClick={() => open('LOAD')}
+                    <h3 className='vd-card__title'>{localize('Bot parameters')}</h3>
+                    <div className='vd-number'>
+                        <label className='vd-field__label' htmlFor='vd-quick-bot-system'>
+                            {localize('Stake system')}
+                        </label>
+                        <select
+                            id='vd-quick-bot-system'
+                            className='vd-select'
+                            value={config.strategy}
+                            onChange={e => update({ strategy: e.target.value as TStrategyKey })}
                         >
-                            {busy ? localize('Building…') : localize('Open in Bot Builder')}
-                        </button>
-                        <button
-                            type='button'
-                            className='vd-primary-button vd-primary-button--teal'
-                            disabled={busy || problems.length > 0 || !client.is_logged_in}
-                            onClick={() => open('RUN')}
-                        >
-                            ▶ {localize('Open and run')}
-                        </button>
-                        <p className='vd-card__text'>
-                            {localize(
-                                'To keep the bot as a file, use the Save button in the Bot Builder toolbar after it opens.'
-                            )}
-                        </p>
-                        {error && (
-                            <p role='alert' className='vd-message vd-message--error'>
-                                {error}
-                            </p>
+                            {(Object.keys(STRATEGY_LABELS) as TStrategyKey[]).map(key => (
+                                <option key={key} value={key}>
+                                    {STRATEGY_LABELS[key]}
+                                </option>
+                            ))}
+                        </select>
+                        <small className='vd-number__hint'>{localize(STRATEGY_HELP[config.strategy])}</small>
+                    </div>
+                    <div className='vd-row'>
+                        <NumberField
+                            label={localize('Take profit')}
+                            unit='USD'
+                            value={config.profit}
+                            min={0}
+                            onChange={profit => update({ profit })}
+                        />
+                        <NumberField
+                            label={localize('Stop loss')}
+                            unit='USD'
+                            value={config.loss}
+                            min={0}
+                            onChange={loss => update({ loss })}
+                        />
+                        {uses_size && (
+                            <NumberField
+                                label={localize('Size (multiplier)')}
+                                unit='×'
+                                value={config.size ?? 2}
+                                min={1.1}
+                                max={10}
+                                onChange={size => update({ size })}
+                            />
                         )}
-                    </aside>
-                </div>
-            </details>
+                        {uses_unit && (
+                            <NumberField
+                                label={localize('Unit')}
+                                value={config.unit ?? 1}
+                                min={1}
+                                max={10}
+                                decimals={0}
+                                onChange={unit => update({ unit })}
+                            />
+                        )}
+                    </div>
+                    {config.strategy !== 'STRATEGY_1_3_2_6' &&
+                        config.strategy !== 'REVERSE_MARTINGALE' &&
+                        config.strategy !== 'REVERSE_D_ALEMBERT' && (
+                            <div className='vd-row'>
+                                <label className='vd-switch'>
+                                    <input
+                                        type='checkbox'
+                                        checked={use_max}
+                                        onChange={e => setUseMax(e.target.checked)}
+                                    />
+                                    <span className='vd-switch__track' aria-hidden='true' />
+                                    <span>{localize('Max stake')}</span>
+                                </label>
+                                {use_max && (
+                                    <NumberField
+                                        label={localize('Max stake')}
+                                        unit='USD'
+                                        value={config.max_stake ?? 8}
+                                        min={0.35}
+                                        onChange={max_stake => update({ max_stake })}
+                                    />
+                                )}
+                            </div>
+                        )}
+                </section>
+
+                <aside className='vd-card'>
+                    <h3 className='vd-card__title'>{localize('Your bot')}</h3>
+                    <p className='vd-card__text'>
+                        {localize(
+                            'Buys {{contract}}{{digit}} on {{market}} for {{duration}} tick(s), starting at {{stake}} USD, using {{strategy}}. Stops at +{{tp}} USD profit or -{{sl}} USD loss.',
+                            {
+                                contract:
+                                    trade_type.contracts.find(c => c.value === config.contract)?.label ??
+                                    config.contract,
+                                digit: trade_type.has_digit ? ` ${config.prediction}` : '',
+                                market: config.symbol,
+                                duration: config.duration,
+                                stake: config.stake,
+                                strategy: STRATEGY_LABELS[config.strategy],
+                                tp: config.profit,
+                                sl: config.loss,
+                            }
+                        )}
+                    </p>
+                    {problems.map(p => (
+                        <p key={p} className='vd-message vd-message--error'>
+                            {p}
+                        </p>
+                    ))}
+                    {is_real && (
+                        <label className='vd-real-confirm'>
+                            <input type='checkbox' checked={real_ok} onChange={e => setRealOk(e.target.checked)} />
+                            <span>{localize('I understand "Open and run" trades real money.')}</span>
+                        </label>
+                    )}
+                    <button
+                        type='button'
+                        className='vd-primary-button'
+                        disabled={busy || problems.length > 0}
+                        onClick={() => open('LOAD')}
+                    >
+                        {busy ? localize('Building…') : localize('Open in Bot Builder')}
+                    </button>
+                    <button
+                        type='button'
+                        className='vd-primary-button vd-primary-button--teal'
+                        disabled={busy || problems.length > 0 || !client.is_logged_in}
+                        onClick={() => open('RUN')}
+                    >
+                        ▶ {localize('Open and run')}
+                    </button>
+                    <p className='vd-card__text'>
+                        {localize(
+                            'To keep the bot as a file, use the Save button in the Bot Builder toolbar after it opens.'
+                        )}
+                    </p>
+                    {error && (
+                        <p role='alert' className='vd-message vd-message--error'>
+                            {error}
+                        </p>
+                    )}
+                </aside>
+            </div>
         </div>
     );
 });
