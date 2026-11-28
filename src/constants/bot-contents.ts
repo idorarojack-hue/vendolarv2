@@ -33,7 +33,7 @@ export const NAV_TABS = [
     { key: 'SPEED_TRADER', id: 'id-speed-trader', hash: 'speed_trader', label: 'Speedbot' },
     { key: 'AUTOMATED', id: 'id-automated', hash: 'automated', label: 'Automated' },
     { key: 'CHART', id: 'id-charts', hash: 'chart', label: 'Chart' },
-    { key: 'QUICK_BOT', id: 'id-quick-bot', hash: 'quick_bot', label: 'Premium Bots' },
+    { key: 'QUICK_BOT', id: 'id-quick-bot', hash: 'quick_bot', label: 'Membership Bots' },
     { key: 'HEDGING_TOOL', id: 'id-hedging-tool', hash: 'hedging_tool', label: 'Hedging' },
     { key: 'MARKET_SCANNER', id: 'id-market-scanner', hash: 'market_scanner', label: 'Pulse AI Scanner' },
     { key: 'REPORTS', id: 'id-reports', hash: 'reports', label: 'Reports' },

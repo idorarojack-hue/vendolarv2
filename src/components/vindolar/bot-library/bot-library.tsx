@@ -18,12 +18,19 @@ import {
 import { PUBLISH_COLLECTIONS, TBotCollection, TStoredBot } from '@/services/vindolar/free-bots-schema';
 import { LabelPairedArrowUpRightCaptionRegularIcon } from '@deriv/quill-icons/LabelPaired';
 import { localize } from '@deriv-com/translations';
+import {
+    fromMembershipDraft,
+    MembershipCard,
+    MembershipFields,
+    TMembershipDraft,
+    toMembershipDraft,
+} from './membership-card';
 import { consumePendingPublish } from './publish-request';
 import './bot-library.scss';
 
 export const COLLECTION_NAMES: Record<TBotCollection, string> = {
     free: 'Free Bots',
-    premium: 'Premium Bots',
+    premium: 'Membership Bots',
     'premium-ai': 'Premium AI Bots',
     'premium-ai-presets': 'Premium AI presets',
 };
@@ -66,13 +73,21 @@ type TDraft = {
     market_label: string;
     contract_label: string;
     use_workspace: boolean;
+    /** New bots: where the bot comes from. "none" is a sales card only (Membership Bots). */
+    source: 'workspace' | 'file' | 'none';
     stake: string;
     profit: string;
     loss: string;
     destination: TBotCollection;
+    card: TMembershipDraft;
 };
 
+/** The list whose cards are sales cards (price, features, Purchase / View). */
+const MEMBERSHIP_COLLECTION: TBotCollection = 'premium';
+
 const toDraft = (collection: TBotCollection, bot?: TStoredBot): TDraft => ({
+    source: 'workspace',
+    card: toMembershipDraft(bot?.membership, !bot),
     id: bot?.id,
     name: bot?.name ?? '',
     description: bot?.description ?? '',
@@ -116,11 +131,13 @@ const BotEditor = ({
         setDraft(prev => ({
             ...prev,
             use_workspace: false,
+            name: prev.name || file.name,
             market_label: prev.market_label || file.market_label,
             contract_label: prev.contract_label || file.contract_label,
         }));
     };
     const is_template = Boolean(bot?.config);
+    const is_membership = (bot ? collection : draft.destination) === MEMBERSHIP_COLLECTION;
     const set =
         (key: keyof TDraft) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
             const value = e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value;
@@ -142,14 +159,21 @@ const BotEditor = ({
             blocked: bot?.blocked,
             updated_at: Date.now(),
         };
+        if (is_membership) next.membership = fromMembershipDraft(draft.card);
+        else if (bot?.membership) next.membership = bot.membership;
         // A new bot file (uploaded or from the Bot Builder) is stored by the library before publishing.
         let new_xml: string | undefined;
-        if (replacement) {
+        const from_workspace = bot ? draft.use_workspace : draft.source === 'workspace';
+        if (replacement && (bot || draft.source === 'file')) {
             new_xml = replacement.xml;
-        } else if (draft.use_workspace) {
+        } else if (from_workspace) {
             const xml = currentWorkspaceXml();
             if (!xml) return setProblem(localize('Open the Bot Builder and build or load the bot there first.'));
             new_xml = xml;
+        } else if (!bot && draft.source === 'file') {
+            return setProblem(localize('Choose the bot file (.xml).'));
+        } else if (!bot && !is_membership) {
+            return setProblem(localize('Bots in this list need a bot: use the Bot Builder or a bot file.'));
         } else if (bot?.xml_url) {
             next.xml_url = bot.xml_url;
         } else if (bot?.xml) {
@@ -181,7 +205,7 @@ const BotEditor = ({
                 onClick={e => e.stopPropagation()}
                 onSubmit={submit}
             >
-                <h3>{bot ? localize('Edit bot') : localize('Add bot from the Bot Builder')}</h3>
+                <h3>{bot ? localize('Edit bot') : localize('Add bot')}</h3>
                 <label>
                     <span>{localize('Name')}</span>
                     <input value={draft.name} maxLength={60} onChange={set('name')} autoFocus />
@@ -267,11 +291,54 @@ const BotEditor = ({
                         </label>
                     </>
                 ) : (
-                    <p className='vd-fb-admin__hint'>
-                        {localize(
-                            'The bot open in the Bot Builder right now is saved with every block exactly as it is.'
+                    <>
+                        <label>
+                            <span>{localize('Bot')}</span>
+                            <select
+                                value={draft.source}
+                                onChange={e =>
+                                    setDraft(prev => ({ ...prev, source: e.target.value as TDraft['source'] }))
+                                }
+                            >
+                                <option value='workspace'>{localize('The bot open in the Bot Builder now')}</option>
+                                <option value='file'>{localize('A bot file (.xml) from this computer')}</option>
+                                {is_membership && (
+                                    <option value='none'>{localize('No bot file (sales card only)')}</option>
+                                )}
+                            </select>
+                        </label>
+                        {draft.source === 'file' && (
+                            <label className='vd-fb-admin__file'>
+                                <span>{localize('Bot file (.xml)')}</span>
+                                <input
+                                    type='file'
+                                    accept='.xml,text/xml,application/xml'
+                                    onChange={e => pickReplacement(e.target.files)}
+                                />
+                                {replacement && (
+                                    <small>
+                                        {localize('File: {{file}}', { file: replacement.file_name })}
+                                        {replacement.warnings.length ? ` — ${replacement.warnings.join(' ')}` : ''}
+                                    </small>
+                                )}
+                            </label>
                         )}
-                    </p>
+                        <p className='vd-fb-admin__hint'>
+                            {draft.source === 'workspace'
+                                ? localize(
+                                      'The bot open in the Bot Builder right now is saved with every block exactly as it is.'
+                                  )
+                                : draft.source === 'none'
+                                  ? localize('Users see the card only. You can attach a bot file later with Edit.')
+                                  : localize('Users get the file exactly as it is.')}
+                        </p>
+                    </>
+                )}
+                {is_membership && (
+                    <MembershipFields
+                        draft={draft.card}
+                        onChange={patch => setDraft(prev => ({ ...prev, card: { ...prev.card, ...patch } }))}
+                    />
                 )}
                 {problem && (
                     <p className='vd-fb-admin__problem' role='alert'>
@@ -716,7 +783,7 @@ const BotLibrary = observer(({ collection, heading, empty_text, card_label }: TB
                             disabled={!can_edit}
                             onClick={() => setEditing('new')}
                         >
-                            {localize('+ Add bot from Bot Builder')}
+                            {localize('+ Add bot')}
                         </button>
                         <input
                             ref={file_input}
@@ -749,9 +816,78 @@ const BotLibrary = observer(({ collection, heading, empty_text, card_label }: TB
                 </p>
             )}
 
-            <div className='vd-page__grid vd-preset-grid'>
+            <div
+                className={classNames('vd-page__grid vd-preset-grid', {
+                    'vd-member-grid': collection === MEMBERSHIP_COLLECTION,
+                })}
+            >
                 {bots.map((bot, index) => {
                     const strategy = bot.config?.strategy as TStrategyKey | undefined;
+                    const owner_actions = owner.is_admin && (
+                        <div className='vd-fb-admin__card-actions'>
+                            <button type='button' disabled={!can_edit} onClick={() => setEditing(bot)}>
+                                {localize('Edit')}
+                            </button>
+                            <button type='button' disabled={!can_edit} onClick={() => toggleHidden(bot)}>
+                                {bot.hidden ? localize('Unhide') : localize('Hide')}
+                            </button>
+                            <button type='button' disabled={!can_edit} onClick={() => toggleBlocked(bot)}>
+                                {bot.blocked ? localize('Unblock') : localize('Block')}
+                            </button>
+                            <button
+                                type='button'
+                                className='is-danger'
+                                disabled={!can_edit}
+                                onClick={() => removeBot(bot)}
+                            >
+                                {localize('Delete')}
+                            </button>
+                            <button
+                                type='button'
+                                aria-label={localize('Move earlier')}
+                                title={localize('Move earlier')}
+                                disabled={!can_edit || index === 0}
+                                onClick={() => moveBot(bot, -1)}
+                            >
+                                ↑
+                            </button>
+                            <button
+                                type='button'
+                                aria-label={localize('Move later')}
+                                title={localize('Move later')}
+                                disabled={!can_edit || index === bots.length - 1}
+                                onClick={() => moveBot(bot, 1)}
+                            >
+                                ↓
+                            </button>
+                            {collection === MEMBERSHIP_COLLECTION && (bot.xml || bot.xml_url || bot.config) && (
+                                <button type='button' disabled={!!loading} onClick={() => loadIntoBuilder(bot)}>
+                                    {localize('Open bot')}
+                                </button>
+                            )}
+                        </div>
+                    );
+                    if (collection === MEMBERSHIP_COLLECTION) {
+                        return (
+                            <MembershipCard
+                                key={bot.id}
+                                bot={bot}
+                                is_owner={owner.is_admin}
+                                loading={loading === bot.id}
+                                onView={() => loadIntoBuilder(bot)}
+                                onPurchaseWithoutLink={() =>
+                                    setMessage({
+                                        tone: 'ok',
+                                        text: localize('To buy "{{name}}", contact the site owner.', {
+                                            name: bot.name,
+                                        }),
+                                    })
+                                }
+                            >
+                                {owner_actions}
+                            </MembershipCard>
+                        );
+                    }
                     return (
                         <article
                             key={bot.id}
@@ -811,45 +947,7 @@ const BotLibrary = observer(({ collection, heading, empty_text, card_label }: TB
                                     fill='currentColor'
                                 />
                             </button>
-                            {owner.is_admin && (
-                                <div className='vd-fb-admin__card-actions'>
-                                    <button type='button' disabled={!can_edit} onClick={() => setEditing(bot)}>
-                                        {localize('Edit')}
-                                    </button>
-                                    <button type='button' disabled={!can_edit} onClick={() => toggleHidden(bot)}>
-                                        {bot.hidden ? localize('Unhide') : localize('Hide')}
-                                    </button>
-                                    <button type='button' disabled={!can_edit} onClick={() => toggleBlocked(bot)}>
-                                        {bot.blocked ? localize('Unblock') : localize('Block')}
-                                    </button>
-                                    <button
-                                        type='button'
-                                        className='is-danger'
-                                        disabled={!can_edit}
-                                        onClick={() => removeBot(bot)}
-                                    >
-                                        {localize('Delete')}
-                                    </button>
-                                    <button
-                                        type='button'
-                                        aria-label={localize('Move earlier')}
-                                        title={localize('Move earlier')}
-                                        disabled={!can_edit || index === 0}
-                                        onClick={() => moveBot(bot, -1)}
-                                    >
-                                        ↑
-                                    </button>
-                                    <button
-                                        type='button'
-                                        aria-label={localize('Move later')}
-                                        title={localize('Move later')}
-                                        disabled={!can_edit || index === bots.length - 1}
-                                        onClick={() => moveBot(bot, 1)}
-                                    >
-                                        ↓
-                                    </button>
-                                </div>
-                            )}
+                            {owner_actions}
                         </article>
                     );
                 })}

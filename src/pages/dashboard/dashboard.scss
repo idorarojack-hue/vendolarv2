@@ -480,3 +480,91 @@
         margin-inline-start: 0.4rem;
     }
 }
+
+// Start screen for users: "Load or build your bot" with the four load / build tiles.
+.vd-start {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3.2rem;
+    width: 100%;
+    min-height: 100%;
+    padding: 6rem 1.6rem 4rem;
+    background: linear-gradient(135deg, #e8eef5 0%, #d9eaee 45%, #e6edf3 100%);
+
+    &__intro {
+        max-width: 46rem;
+        text-align: center;
+    }
+
+    &__title {
+        margin: 0 0 1rem;
+        color: #14202d;
+        font-size: 2.2rem;
+        font-weight: 800;
+    }
+
+    &__text {
+        margin: 0;
+        color: #4a6378;
+        font-size: 1.2rem;
+        line-height: 1.5;
+    }
+
+    .tab__dashboard__table {
+        width: auto;
+    }
+
+    .tab__dashboard__table__tiles {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 4rem;
+    }
+
+    .tab__dashboard__table__block {
+        width: 10.4rem;
+        padding: 1.2rem 0.6rem 1.4rem;
+        border: 2px solid #fff;
+        border-radius: 1.6rem;
+        background: linear-gradient(180deg, #fff, #f1f5f9);
+        box-shadow: 0 0.8rem 2rem rgb(20 40 60 / 14%);
+        transition:
+            transform 0.15s ease,
+            box-shadow 0.15s ease;
+
+        &:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 1.2rem 2.4rem rgb(20 40 60 / 18%);
+        }
+
+        span,
+        .dc-text {
+            width: auto;
+            color: #14202d;
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        @include mobile-or-tablet-screen {
+            width: 9rem;
+            padding: 1rem 0.4rem 1.2rem;
+        }
+    }
+
+    .tab__dashboard__table__images {
+        padding: 1.2rem;
+        border-radius: 1.2rem;
+        background: #fff;
+        box-shadow: 0 0.2rem 0.8rem rgb(20 40 60 / 10%);
+    }
+
+    @include mobile-or-tablet-screen {
+        gap: 2.4rem;
+        padding-top: 3.2rem;
+
+        .tab__dashboard__table__tiles {
+            gap: 1.6rem;
+        }
+    }
+}
