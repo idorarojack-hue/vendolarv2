@@ -5,12 +5,16 @@ import { usePersistentState } from '@/hooks/usePersistentState';
 import { computeDigitStats } from '@/services/vindolar/digit-stats';
 import { localize } from '@deriv-com/translations';
 import { DigitRings, rankDigits } from '../analysis-tools/components';
+import { BARRIER_PAIRS, findBarrierPair, sidePercent, sideWins, TBarrierSide } from './barrier-pairs';
 import '../analysis-tools/analysis-tools.scss';
 import './dcircles.scss';
 
 type TPatternMode = 'even_odd' | 'over_under';
 
 const WINDOWS = [100, 500, 1000];
+
+const sideLabel = (side: TBarrierSide) =>
+    side.kind === 'over' ? localize('Over {{n}}', { n: side.digit }) : localize('Under {{n}}', { n: side.digit });
 const PATTERN_LENGTH = 50;
 const STREAM_LENGTH = 120;
 
@@ -39,11 +43,12 @@ const DCircles = () => {
     const [symbol, setSymbol] = usePersistentState('vd_dcircles_symbol', '1HZ10V');
     const [window_size, setWindowSize] = usePersistentState('vd_dcircles_window', 1000);
     const [mode, setMode] = usePersistentState<TPatternMode>('vd_dcircles_mode', 'even_odd');
-    const [barrier, setBarrier] = usePersistentState('vd_dcircles_barrier', 4);
+    const [saved_barrier, setBarrier] = usePersistentState<string | number>('vd_dcircles_barrier', 4);
+    const pair = findBarrierPair(saved_barrier);
 
     const market = symbols.find(s => s.symbol === symbol);
     const ticks = useTicks(symbol, window_size);
-    const stats = React.useMemo(() => computeDigitStats(ticks, barrier), [ticks, barrier]);
+    const stats = React.useMemo(() => computeDigitStats(ticks), [ticks]);
     const latest = ticks[ticks.length - 1];
     const pip = market?.pip_size ?? 2;
 
@@ -64,7 +69,11 @@ const DCircles = () => {
     const pattern =
         mode === 'even_odd'
             ? recent.map(d => ({ letter: d % 2 === 0 ? 'E' : 'O', up: d % 2 === 0 }))
-            : recent.map(d => ({ letter: d > barrier ? 'O' : 'U', up: d > barrier }));
+            : // O / U against the left side's barrier (e.g. Over 2 / Over 5: O when above 2).
+              recent.map(d => {
+                  const up = sideWins(pair.left, d) === (pair.left.kind === 'over');
+                  return { letter: up ? 'O' : 'U', up };
+              });
     // Newest first, so the latest digit is always in view.
     const stream = ticks
         .slice(-STREAM_LENGTH)
@@ -141,10 +150,10 @@ const DCircles = () => {
                     {mode === 'over_under' && (
                         <label className='vd-dcx-barrier'>
                             <span>{localize('Barrier')}</span>
-                            <select value={barrier} onChange={e => setBarrier(Number(e.target.value))}>
-                                {Array.from({ length: 9 }, (_, d) => (
-                                    <option key={d} value={d}>
-                                        {localize('Over {{o}} / Under {{u}}', { o: d, u: d + 1 })}
+                            <select value={pair.id} onChange={e => setBarrier(e.target.value)}>
+                                {BARRIER_PAIRS.map(option => (
+                                    <option key={option.id} value={option.id}>
+                                        {sideLabel(option.left)} / {sideLabel(option.right)}
                                     </option>
                                 ))}
                             </select>
@@ -157,8 +166,8 @@ const DCircles = () => {
                         />
                     ) : (
                         <SplitCards
-                            left={{ label: localize('Over {{n}}', { n: barrier }), value: stats.over }}
-                            right={{ label: localize('Under {{n}}', { n: barrier + 1 }), value: stats.under }}
+                            left={{ label: sideLabel(pair.left), value: sidePercent(pair.left, stats.counts) }}
+                            right={{ label: sideLabel(pair.right), value: sidePercent(pair.right, stats.counts) }}
                         />
                     )}
                     <p className='vd-dcx-card__label'>{localize('Last {{n}} digits pattern', { n: PATTERN_LENGTH })}</p>
