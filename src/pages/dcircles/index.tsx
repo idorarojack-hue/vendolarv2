@@ -75,10 +75,8 @@ const DCircles = () => {
                   return { letter: up ? 'O' : 'U', up };
               });
     // Newest first, so the latest digit is always in view.
-    const stream = ticks
-        .slice(-STREAM_LENGTH)
-        .map(t => t.digit)
-        .reverse();
+    // Each chip keyed by its tick time: a new tick adds one chip instead of rewriting all of them.
+    const stream = ticks.slice(-STREAM_LENGTH).reverse();
 
     return (
         <div className='vd-dcx'>
@@ -192,15 +190,14 @@ const DCircles = () => {
                 <section className='vd-dcx-card'>
                     <h3 className='vd-dcx-card__title'>{localize('Last digits stream')}</h3>
                     <div className='vd-dcx-stream' aria-label={localize('Latest digits, newest first')}>
-                        {stream.map((d, i) => (
+                        {stream.map((tick, i) => (
                             <span
-                                // eslint-disable-next-line react/no-array-index-key
-                                key={i}
-                                className={classNames('vd-dcx-chip', d % 2 === 0 ? 'is-up' : 'is-down', {
+                                key={tick.epoch}
+                                className={classNames('vd-dcx-chip', tick.digit % 2 === 0 ? 'is-up' : 'is-down', {
                                     'is-latest': i === 0,
                                 })}
                             >
-                                {d}
+                                {tick.digit}
                             </span>
                         ))}
                     </div>

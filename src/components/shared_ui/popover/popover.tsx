@@ -1,13 +1,13 @@
 import React, { RefObject } from 'react';
 import classNames from 'classnames';
 import { ArrowContainer, Popover as TinyPopover } from 'react-tiny-popover';
+import { useDevice } from '@/hooks/useDevice';
 import { useHover, useHoverCallback } from '@/hooks/useHover';
 import {
     LabelPairedCircleDotCaptionFillIcon,
     LabelPairedCircleInfoCaptionRegularIcon,
 } from '@deriv/quill-icons/LabelPaired';
 import { LegacyWarningIcon } from '@deriv/quill-icons/Legacy';
-import { useDevice } from '@deriv-com/ui';
 import Text from '../text';
 import { TPopoverProps } from '../types';
 

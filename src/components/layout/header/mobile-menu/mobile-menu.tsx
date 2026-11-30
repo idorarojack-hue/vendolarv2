@@ -2,6 +2,7 @@
 // Controls language settings and theme toggle via brand.config.json
 import { useState } from 'react';
 import brandConfig from '@/../brand.config.json';
+import { useDevice } from '@/hooks/useDevice';
 import useModalManager from '@/hooks/useModalManager';
 // [AI] Import useStore to check if menu has items
 import { useStore } from '@/hooks/useStore';
@@ -9,7 +10,7 @@ import { useStore } from '@/hooks/useStore';
 import { getActiveTabUrl } from '@/utils/getActiveTabUrl';
 import { FILTERED_LANGUAGES } from '@/utils/languages';
 import { useTranslations } from '@deriv-com/translations';
-import { Drawer, MobileLanguagesDrawer, useDevice } from '@deriv-com/ui';
+import { Drawer, MobileLanguagesDrawer } from '@deriv-com/ui';
 import NetworkStatus from './../../footer/NetworkStatus';
 import ServerTime from './../../footer/ServerTime';
 import BackButton from './back-button';

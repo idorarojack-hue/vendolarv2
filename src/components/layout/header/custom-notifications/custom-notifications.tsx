@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import clsx from 'clsx';
+import { useDevice } from '@/hooks/useDevice';
 import { LegacyNotificationIcon } from '@deriv/quill-icons/Legacy';
 import { useTranslations } from '@deriv-com/translations';
-import { Notifications, Tooltip, useDevice } from '@deriv-com/ui';
+import { Notifications, Tooltip } from '@deriv-com/ui';
 import './custom-notifications.scss';
 
 const CustomNotifications = () => {

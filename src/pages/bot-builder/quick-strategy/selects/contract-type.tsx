@@ -9,9 +9,9 @@ import Text from '@/components/shared_ui/text';
 import { ApiHelpers } from '@/external/bot-skeleton';
 import { api_base } from '@/external/bot-skeleton';
 import { requestOptionsProposalForQS } from '@/external/bot-skeleton/scratch/options-proposal-handler';
+import { useDevice } from '@/hooks/useDevice';
 import { useStore } from '@/hooks/useStore';
 import { localize } from '@deriv-com/translations';
-import { useDevice } from '@deriv-com/ui';
 import { TApiHelpersInstance, TDropdownItems, TFormData } from '../types';
 
 type TContractTypes = {

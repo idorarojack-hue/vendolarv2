@@ -1,9 +1,9 @@
 import { observer } from 'mobx-react-lite';
 import moment from 'moment';
+import { useDevice } from '@/hooks/useDevice';
 import { useStore } from '@/hooks/useStore';
 import { DATE_TIME_FORMAT_WITH_GMT, DATE_TIME_FORMAT_WITH_OFFSET } from '@/utils/time';
 import { Text, Tooltip } from '@deriv-com/ui';
-import { useDevice } from '@deriv-com/ui';
 
 const ServerTime = observer(() => {
     const { isDesktop } = useDevice();

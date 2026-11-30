@@ -3,7 +3,9 @@ import { observer } from 'mobx-react-lite';
 import DraggableResizeWrapper from '@/components/draggable/draggable-resize-wrapper';
 import { useStore } from '@/hooks/useStore';
 import { localize } from '@deriv-com/translations';
-import ChartWrapper from '../chart-wrapper';
+
+// The chart library is large: load it only when the chart pop-up is opened, not with the app.
+const ChartWrapper = React.lazy(() => import('../chart-wrapper'));
 
 const ChartModalDesktop = observer(() => {
     const { dashboard } = useStore();

@@ -63,6 +63,11 @@ export default defineConfig({
                 from: 'node_modules/@deriv-com/smartcharts-champion/dist/assets/shaders/*',
                 to: 'assets/shaders/[name][ext]',
             },
+            {
+                // Chart toolbar icon font (was missing, so the chart's icons could show blank).
+                from: 'node_modules/@deriv-com/smartcharts-champion/dist/assets/packages',
+                to: 'assets/packages',
+            },
             { from: path.join(__dirname, 'public') },
         ],
     },

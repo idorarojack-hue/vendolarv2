@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useEventListener, useMap } from 'usehooks-ts';
-import { useDevice } from '@deriv-com/ui';
+import { useDevice } from '@/hooks/useDevice';
 import useQueryString from './useQueryString';
 
 type TUseModalManagerConfig = {

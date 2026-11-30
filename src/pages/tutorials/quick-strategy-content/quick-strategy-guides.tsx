@@ -1,8 +1,8 @@
 import React from 'react';
 import Text from '@/components/shared_ui/text';
+import { useDevice } from '@/hooks/useDevice';
 import { useStore } from '@/hooks/useStore';
 import { localize } from '@deriv-com/translations';
-import { useDevice } from '@deriv-com/ui';
 import QuickStrategyGuidesDetail from './quick-strategy-guides-details';
 import './index.scss';
 

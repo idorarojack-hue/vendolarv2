@@ -3,6 +3,7 @@ import classNames from 'classnames';
 import { observer } from 'mobx-react-lite';
 import { generateOAuthURL } from '@/components/shared';
 import { DIGIT_CIRCLE_TICKS, DigitCircles } from '@/components/vindolar/digit-circles';
+import { useDevice } from '@/hooks/useDevice';
 import { useTicks, useVolatilitySymbols } from '@/hooks/useMarketData';
 import { TProposalState } from '@/hooks/useProposal';
 import { useStore } from '@/hooks/useStore';
@@ -20,7 +21,6 @@ import {
     watchContract,
 } from '@/services/vindolar/trading';
 import { localize } from '@deriv-com/translations';
-import { useDevice } from '@deriv-com/ui';
 import Positions, { isClosed, TPosition } from './positions';
 import TickChart from './tick-chart';
 import TradePanel, { DEFAULT_TRADE_SETTINGS, TTradeSettings } from './trade-panel';

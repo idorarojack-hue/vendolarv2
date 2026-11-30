@@ -1,7 +1,7 @@
 import React from 'react';
 import clsx from 'clsx';
+import { useDevice } from '@/hooks/useDevice';
 import { Skeleton } from '@deriv-com/quill-ui';
-import { useDevice } from '@deriv-com/ui';
 
 type TStreamIframeProps = Pick<React.ComponentProps<'iframe'>, 'height' | 'width' | 'onLoad'> & {
     autoplay?: boolean;

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
+import { useDevice } from '@/hooks/useDevice';
 import { useStore } from '@/hooks/useStore';
-import { useDevice } from '@deriv-com/ui';
 import './main-body.scss';
 
 type TMainBodyProps = {

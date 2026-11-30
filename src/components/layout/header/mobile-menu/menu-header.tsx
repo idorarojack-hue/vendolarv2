@@ -1,9 +1,10 @@
 // Updated to show brand logo instead of "Menu" text
 import { ComponentProps } from 'react';
 import { BrandLogo } from '@/components/layout/app-logo/BrandLogo';
+import { useDevice } from '@/hooks/useDevice';
 import { LabelPairedGlobeSmRegularIcon } from '@deriv/quill-icons';
 import { useTranslations } from '@deriv-com/translations';
-import { Text, useDevice } from '@deriv-com/ui';
+import { Text } from '@deriv-com/ui';
 
 type TMenuHeader = {
     hideLanguageSetting: boolean;

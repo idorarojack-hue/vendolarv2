@@ -1,4 +1,5 @@
 import React from 'react';
+import { useInView } from '@/hooks/useInView';
 import { useTicks } from '@/hooks/useMarketData';
 import { computeDigitStats } from '@/services/vindolar/digit-stats';
 import { TMarketSymbol } from '@/services/vindolar/market-data';
@@ -15,13 +16,16 @@ type TMarketCardProps = {
 const LAST_DIGITS_SHOWN = 10;
 
 const MarketCard = ({ market, tick_count, barrier, onOpen }: TMarketCardProps) => {
-    const ticks = useTicks(market.symbol, tick_count);
+    // Cards scrolled away stop redrawing (13 cards × 10 rings on every tick is heavy on phones).
+    const card = React.useRef<HTMLElement>(null);
+    const in_view = useInView(card);
+    const ticks = useTicks(market.symbol, tick_count, { paused: !in_view });
     const stats = React.useMemo(() => computeDigitStats(ticks, barrier), [ticks, barrier]);
     const latest = ticks[ticks.length - 1];
     const is_loading = ticks.length === 0;
 
     return (
-        <article className='vd-market-card' aria-busy={is_loading}>
+        <article ref={card} className='vd-market-card' aria-busy={is_loading}>
             <header className='vd-market-card__header'>
                 <div>
                     <h3 className='vd-market-card__name'>{market.name}</h3>

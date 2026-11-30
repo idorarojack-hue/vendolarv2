@@ -3,6 +3,7 @@ import classNames from 'classnames';
 import { observer } from 'mobx-react-lite';
 import RobotArt from '@/components/vindolar/robot-art';
 import { DBOT_TABS, NAV_TABS } from '@/constants/bot-contents';
+import { useDevice } from '@/hooks/useDevice';
 import { useTicks, useVolatilitySymbols } from '@/hooks/useMarketData';
 import { useStore } from '@/hooks/useStore';
 import {
@@ -14,7 +15,6 @@ import {
     LabelPairedGridCaptionRegularIcon,
 } from '@deriv/quill-icons/LabelPaired';
 import { localize } from '@deriv-com/translations';
-import { useDevice } from '@deriv-com/ui';
 import './vindolar-hero.scss';
 
 const getGreeting = (hour: number) => {

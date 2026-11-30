@@ -1,6 +1,6 @@
 import { memo } from 'react';
+import { useDevice } from '@/hooks/useDevice';
 import { ChartMode, DrawTools, Share, StudyLegend, ToolbarWidget, Views } from '@deriv-com/smartcharts-champion';
-import { useDevice } from '@deriv-com/ui';
 
 type TToolbarWidgetsProps = {
     updateChartType: (chart_type: string) => void;

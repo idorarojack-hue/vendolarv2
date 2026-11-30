@@ -1,8 +1,8 @@
 // Updated to use brand configuration from brand.config.json
 // Logo is now customizable for white-labeling
 import brandConfig from '@/../brand.config.json';
+import { useDevice } from '@/hooks/useDevice';
 import { localize } from '@deriv-com/translations';
-import { useDevice } from '@deriv-com/ui';
 import { BrandLogo } from './BrandLogo';
 import './app-logo.scss';
 

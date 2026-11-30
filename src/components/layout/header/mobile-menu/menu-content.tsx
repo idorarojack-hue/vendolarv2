@@ -1,8 +1,9 @@
 import clsx from 'clsx';
 import { observer } from 'mobx-react-lite';
+import { useDevice } from '@/hooks/useDevice';
 import { useStore } from '@/hooks/useStore';
 import { LegacyChevronRight1pxIcon } from '@deriv/quill-icons/Legacy';
-import { MenuItem, Text, useDevice } from '@deriv-com/ui';
+import { MenuItem, Text } from '@deriv-com/ui';
 import useMobileMenuConfig from './use-mobile-menu-config';
 
 type TMenuContentProps = {

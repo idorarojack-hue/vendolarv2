@@ -1,7 +1,7 @@
 import React from 'react';
 import classNames from 'classnames';
+import { useDevice } from '@/hooks/useDevice';
 import { LabelPairedChevronsRightCaptionRegularIcon, LegacyHandleLessIcon } from '@deriv/quill-icons';
-import { useDevice } from '@deriv-com/ui';
 
 type TDrawer = {
     anchor?: string;

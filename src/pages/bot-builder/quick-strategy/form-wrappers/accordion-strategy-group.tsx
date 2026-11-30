@@ -1,6 +1,6 @@
 import React from 'react';
 import { observer } from 'mobx-react-lite';
-import { useDevice } from '@deriv-com/ui';
+import { useDevice } from '@/hooks/useDevice';
 import Accordion from '../../../tutorials/dbot-tours/common/accordion';
 import StrategyDescription from '../descriptions/strategy-description';
 import { TDescription, TDescriptionItem } from '../types';

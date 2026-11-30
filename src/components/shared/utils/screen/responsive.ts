@@ -8,8 +8,9 @@ declare global {
     }
 }
 
-export const MAX_MOBILE_WIDTH = 600; // iPhone 12 Pro Max has the world largest viewport size of 428 x 926
-export const MAX_TABLET_WIDTH = 1279;
+// Same rule as src/hooks/useDevice.ts and the style breakpoints: phone up to 767px, desktop from 768px.
+export const MAX_MOBILE_WIDTH = 767;
+export const MAX_TABLET_WIDTH = 767;
 
 export const isTouchDevice = () =>
     'ontouchstart' in window ||

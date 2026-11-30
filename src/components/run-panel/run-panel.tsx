@@ -13,10 +13,10 @@ import TradeAnimation from '@/components/trade-animation';
 import Transactions from '@/components/transactions';
 import { popover_zindex } from '@/constants/z-indexes';
 import { observer as globalObserver } from '@/external/bot-skeleton/utils/observer';
+import { useDevice } from '@/hooks/useDevice';
 import { useStore } from '@/hooks/useStore';
 import { TOOL_CONTRACT_EVENT } from '@/services/vindolar/trading';
 import { Localize, localize } from '@deriv-com/translations';
-import { useDevice } from '@deriv-com/ui';
 import ThemedScrollbars from '../shared_ui/themed-scrollbars';
 import { TContractInfo } from '../summary/summary-card.types';
 

@@ -14,7 +14,7 @@ import QSInputLabel from './inputs/qs-input-label';
 import { STRATEGIES } from './config';
 import { TConfigItem, TFormData, TShouldHave } from './types';
 import { useFormikContext } from 'formik';
-import { useDevice } from '@deriv-com/ui';
+import { useDevice } from '@/hooks/useDevice';
 import GrowthRateSelect from './selects/growth-rate-type';
 import SellConditions from './selects/sell-conditions';
 

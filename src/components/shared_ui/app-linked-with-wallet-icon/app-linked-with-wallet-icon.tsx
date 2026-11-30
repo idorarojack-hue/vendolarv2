@@ -1,6 +1,6 @@
 import React from 'react';
+import { useDevice } from '@/hooks/useDevice';
 import { AccountsDerivAccountLightIcon } from '@deriv/quill-icons';
-import { useDevice } from '@deriv-com/ui';
 import { WalletIcon } from '../wallet-icon';
 import './app-linked-with-wallet-icon.scss';
 

@@ -1,10 +1,10 @@
 import classNames from 'classnames';
 import { observer } from 'mobx-react-lite';
 import Text from '@/components/shared_ui/text';
+import { useDevice } from '@/hooks/useDevice';
 import { useStore } from '@/hooks/useStore';
 import { useOwner } from '@/services/vindolar/free-bots-api';
 import { localize } from '@deriv-com/translations';
-import { useDevice } from '@deriv-com/ui';
 import Cards from './cards';
 import ToolDirectory from './tool-directory';
 import VindolarHero from './vindolar-hero';

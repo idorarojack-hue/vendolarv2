@@ -111,7 +111,10 @@ export default Engine =>
             if (!api_base.api) return;
             const subscription = api_base.api.onMessage().subscribe(response => {
                 if (response.data.msg_type === 'proposal') {
-                    const { passthrough, proposal, error } = response.data;
+                    const { proposal, error } = response.data;
+                    // The current Deriv API returns the passthrough only inside echo_req; without it the
+                    // proposals never match their requests and the bot waits forever on "Bot is starting".
+                    const passthrough = response.data.passthrough ?? response.data.echo_req?.passthrough;
 
                     // Handle proposal errors with localized messages
                     if (error) {

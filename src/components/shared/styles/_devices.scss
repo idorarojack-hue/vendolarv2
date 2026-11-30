@@ -63,9 +63,13 @@ $max-mobile-width: 767px;
     }
 }
 
-/** Need to add new breakpoints for mixins */
-$max-mobile-width: 600px;
-$min-desktop-width: 1280px;
+/**
+ * One phone / desktop rule for the whole app (same as src/hooks/useDevice.ts): phone up to 767px, desktop
+ * from 768px. Tablets and phones in "Desktop site" mode get the desktop layout, so the "tablet" mixins
+ * below no longer match any width.
+ */
+$max-mobile-width: 767px;
+$min-desktop-width: 768px;
 
 @mixin mobile-screen {
     @media (max-width: #{$max-mobile-width}) {

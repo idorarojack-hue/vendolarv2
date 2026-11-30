@@ -1,7 +1,8 @@
 import React from 'react';
 import classNames from 'classnames';
 import { standalone_routes } from '@/components/shared';
-import { Button, useDevice } from '@deriv-com/ui';
+import { useDevice } from '@/hooks/useDevice';
+import { Button } from '@deriv-com/ui';
 import ButtonLink from '../button-link/button-link';
 import DesktopWrapper from '../shared_ui/desktop-wrapper';
 import MobileWrapper from '../shared_ui/mobile-wrapper';

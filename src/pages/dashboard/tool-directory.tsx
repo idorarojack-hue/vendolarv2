@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { DBOT_TABS, TNavTabKey } from '@/constants/bot-contents';
+import { useDevice } from '@/hooks/useDevice';
 import { useStore } from '@/hooks/useStore';
 import {
     LabelPairedArrowsRotateCaptionRegularIcon,
@@ -24,7 +25,6 @@ import {
     LabelPairedUsersCaptionRegularIcon,
 } from '@deriv/quill-icons/LabelPaired';
 import { localize } from '@deriv-com/translations';
-import { useDevice } from '@deriv-com/ui';
 import './tool-directory.scss';
 
 type TCategory = 'Trading' | 'Analysis' | 'Automation' | 'Risk Management';

@@ -4,13 +4,21 @@ import { observer } from 'mobx-react-lite';
 /* [AI] - Analytics removed - rudderstack event tracking removed */
 /* [/AI] */
 import ChunkLoader from '@/components/loader/chunk-loader';
+import { getUrlBase } from '@/components/shared';
 import chart_api from '@/external/bot-skeleton/services/api/chart-api';
+import { useDevice } from '@/hooks/useDevice';
 import { useSmartChartAdaptor } from '@/hooks/useSmartChartAdaptor';
 import { useStore } from '@/hooks/useStore';
+import * as SmartCharts from '@deriv-com/smartcharts-champion';
 import { ChartTitle, SmartChart, TGranularity, TStateChangeListener } from '@deriv-com/smartcharts-champion';
-import { useDevice } from '@deriv-com/ui';
 import ToolbarWidgets from './toolbar-widgets';
 import '@deriv-com/smartcharts-champion/dist/smartcharts.css';
+
+// Set here (not at app start) so the chart library loads only when a chart is opened.
+// The library exports this function but its type definitions leave it out.
+(SmartCharts as unknown as { setSmartChartsPublicPath: (path: string) => void }).setSmartChartsPublicPath(
+    getUrlBase('/js/smartcharts/')
+);
 
 const Chart = observer(({ show_digits_stats }: { show_digits_stats: boolean }) => {
     const barriers: [] = [];

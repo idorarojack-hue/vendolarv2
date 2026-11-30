@@ -1,12 +1,11 @@
-import { useDevice } from '@deriv-com/ui';
+import { useDevice } from '@/hooks/useDevice';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import BackButton from '../back-button';
 
 const mockOnClick = jest.fn();
 
-jest.mock('@deriv-com/ui', () => ({
-    ...jest.requireActual('@deriv-com/ui'),
+jest.mock('@/hooks/useDevice', () => ({
     useDevice: jest.fn(() => ({ isDesktop: false })),
 }));
 

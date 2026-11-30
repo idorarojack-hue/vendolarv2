@@ -5,8 +5,8 @@ import Autocomplete from '@/components/shared_ui/autocomplete';
 import { TItem } from '@/components/shared_ui/dropdown-list';
 import Text from '@/components/shared_ui/text';
 import { ApiHelpers } from '@/external/bot-skeleton';
+import { useDevice } from '@/hooks/useDevice';
 import { useStore } from '@/hooks/useStore';
-import { useDevice } from '@deriv-com/ui';
 import { TFormData } from '../types';
 import { V2_QS_STRATEGIES } from '../utils';
 

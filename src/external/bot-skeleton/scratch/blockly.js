@@ -1,4 +1,3 @@
-import * as BlocklyJavaScript from 'blockly/javascript';
 import { localize } from '@deriv-com/translations';
 import { setColors } from './hooks/colours.js';
 import goog from './goog.js';
@@ -28,7 +27,9 @@ const modifyBlocklyWorkSpaceContextMenu = () => {
 };
 
 export const loadBlockly = async isDarkMode => {
-    const BlocklyModule = await import('blockly');
+    // Both are loaded here, on demand: a top-level import of 'blockly/javascript' pulled the whole Blockly
+    // library (1.6 MB) into the first download for every visitor, even on the landing page.
+    const [BlocklyModule, BlocklyJavaScript] = await Promise.all([import('blockly'), import('blockly/javascript')]);
     window.Blockly = BlocklyModule.default;
     window.Blockly.Colours = {};
     const BlocklyGenerator = new window.Blockly.Generator('code');

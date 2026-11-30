@@ -13,7 +13,8 @@ import {
     isTurbosContract,
 } from '@/components/shared';
 import { TContractInfo } from '@/components/shared/utils/contract/contract-types';
-import { Button, useDevice } from '@deriv-com/ui';
+import { useDevice } from '@/hooks/useDevice';
+import { Button } from '@deriv-com/ui';
 import DesktopWrapper from '../../desktop-wrapper';
 import MobileWrapper from '../../mobile-wrapper';
 import ProgressSlider from '../../progress-slider';

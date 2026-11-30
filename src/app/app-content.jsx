@@ -3,7 +3,6 @@ import { observer } from 'mobx-react-lite';
 import { ToastContainer } from 'react-toastify';
 import AuthLoadingWrapper from '@/components/auth-loading-wrapper';
 import useLiveChat from '@/components/chat/useLiveChat';
-import { getUrlBase } from '@/components/shared';
 import TransactionDetailsModal from '@/components/transaction-details';
 import BootScreen from '@/components/vindolar/boot-screen';
 import Landing from '@/components/vindolar/landing/landing';
@@ -15,7 +14,6 @@ import { useStore } from '@/hooks/useStore';
 import useThemeSwitcher from '@/hooks/useThemeSwitcher';
 import { OAuthTokenExchangeService } from '@/services/oauth-token-exchange.service';
 import { ThemeProvider } from '@deriv-com/quill-ui';
-import { setSmartChartsPublicPath } from '@deriv-com/smartcharts-champion';
 import { localize } from '@deriv-com/translations';
 import Audio from '../components/audio';
 import BlocklyLoading from '../components/blockly-loading';
@@ -95,10 +93,6 @@ const AppContent = observer(() => {
         },
         [recovered_transactions, recoverPendingContracts]
     );
-
-    React.useEffect(() => {
-        setSmartChartsPublicPath(getUrlBase('/js/smartcharts/'));
-    }, []);
 
     React.useEffect(() => {
         // Check if api is initialized and then subscribe to the api messages

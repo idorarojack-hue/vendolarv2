@@ -1,5 +1,6 @@
+import { useDevice } from '@/hooks/useDevice';
 import { LegacyChevronLeft1pxIcon } from '@deriv/quill-icons/Legacy';
-import { Text, useDevice } from '@deriv-com/ui';
+import { Text } from '@deriv-com/ui';
 
 type TBackButton = {
     buttonText: string;

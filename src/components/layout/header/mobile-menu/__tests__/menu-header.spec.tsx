@@ -1,13 +1,12 @@
+import { useDevice } from '@/hooks/useDevice';
 import { useTranslations } from '@deriv-com/translations';
-import { useDevice } from '@deriv-com/ui';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import MenuHeader from '../menu-header';
 
 const mockOpenLanguageSetting = jest.fn();
 
-jest.mock('@deriv-com/ui', () => ({
-    ...jest.requireActual('@deriv-com/ui'),
+jest.mock('@/hooks/useDevice', () => ({
     useDevice: jest.fn(() => ({ isDesktop: false })),
 }));
 
