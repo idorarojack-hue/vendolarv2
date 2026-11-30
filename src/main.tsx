@@ -3,8 +3,12 @@ import ReactDOM from 'react-dom/client';
 import { AuthWrapper } from './app/AuthWrapper';
 // Removed AnalyticsInitializer import - analytics dependency removed
 // See migrate-docs/ANALYTICS_IMPLEMENTATION_GUIDE.md for re-implementation
+import { startDevtoolsGuard } from './utils/devtools-guard';
 import { performVersionCheck } from './utils/version-check';
 import './styles/index.scss';
+
+// Blocks the page while browser developer tools (Inspect) are open. Off on localhost.
+startDevtoolsGuard();
 
 // Configure MobX to handle multiple instances in production builds
 configure({ isolateGlobalState: true });
