@@ -961,6 +961,49 @@ $vd-nav-bg-end: var(--vd-nav);
             }
         }
 
+        // The Run bar is at the top of the panel: no bar at the bottom, so the panel runs further down,
+        // and the tab area is shorter by the Run bar's height.
+        &.vd-run-panel-slot--run-inside {
+            .run-panel__container {
+                height: calc(100vh - 16rem) !important;
+            }
+
+            .run-panel__content .dc-tabs__content,
+            .run-panel-tab__content {
+                height: calc(100vh - 48.6rem) !important;
+            }
+        }
+
+        .run-panel__run-bar {
+            padding: 0.8rem 0.8rem 0.6rem;
+            border-bottom: 1px solid var(--vd-border);
+            background: var(--vd-panel);
+
+            .toolbar__section,
+            .animation__wrapper {
+                width: 100%;
+            }
+
+            .animation__wrapper {
+                gap: 0.4rem;
+            }
+
+            .animation__container {
+                flex: 1;
+                min-width: 0;
+                background-color: var(--vd-field);
+            }
+
+            .animation__button#db-animation__run-button,
+            #db-animation__run-button {
+                background-color: var(--purchase-main-1);
+            }
+
+            #db-animation__stop-button {
+                background-color: var(--button-primary-hover);
+            }
+        }
+
         // Tool tabs have no Run bar at the bottom, so the panel can run further down.
         &.vd-run-panel-slot--tools {
             .run-panel__container {

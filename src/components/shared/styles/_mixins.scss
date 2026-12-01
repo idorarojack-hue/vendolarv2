@@ -310,9 +310,13 @@
     }
 }
 
-/** Need to add new breakpoints for mixins */
-$max-mobile-width: 600px;
-$min-desktop-width: 1280px;
+/**
+ * Same phone / desktop rule as _devices.scss and src/hooks/useDevice.ts: phone up to 767px, desktop
+ * from 768px. (These were 600px / 1280px, so between 768px and 1279px the page mixed phone and desktop
+ * styles, e.g. the run panel dropped below the page.) The tablet mixins no longer match any width.
+ */
+$max-mobile-width: 767px;
+$min-desktop-width: 768px;
 
 @mixin mobile-screen {
     @media (max-width: #{$max-mobile-width}) {

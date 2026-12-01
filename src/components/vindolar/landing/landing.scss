@@ -47,13 +47,24 @@
 
     &__brand {
         display: flex;
-        flex-direction: column;
+        align-items: center;
+        gap: 1rem;
         min-width: 22rem;
         line-height: 1;
     }
 
+    &__brand-logo {
+        flex-shrink: 0;
+    }
+
+    &__brand-text {
+        display: flex;
+        flex-direction: column;
+    }
+
+    // The header bar is light (--vd-bar), so the name uses the normal text colour.
     &__brand-name {
-        color: #fff;
+        color: var(--vd-text);
         font-size: 2.1rem;
         font-weight: 800;
         letter-spacing: -0.05rem;
@@ -123,9 +134,9 @@
         }
 
         &--outline {
-            border-color: var(--vd-border-soft);
+            border-color: rgb(var(--vd-ink) / 22%);
             background: transparent;
-            color: #fff;
+            color: var(--vd-text);
         }
 
         &--orange {
@@ -550,7 +561,7 @@
             span {
                 width: 1.6rem;
                 height: 0.2rem;
-                background: var(--vd-icon-bg);
+                background: var(--vd-text);
             }
         }
 

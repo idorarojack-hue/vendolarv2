@@ -1,4 +1,5 @@
 import React from 'react';
+import { BrandLogo } from '@/components/layout/app-logo/BrandLogo';
 import { generateOAuthURL } from '@/components/shared';
 import MarketTicker from '@/components/vindolar/market-ticker';
 import { RiskDialog } from '@/pages/main/global-status';
@@ -309,9 +310,12 @@ const Landing = ({ onExplore }: TLandingProps) => {
         <div className='vd-landing'>
             <header className={`vd-landing__header${menu_open ? ' is-open' : ''}`}>
                 <div className='vd-landing__brand'>
-                    <span className='vd-landing__brand-name'>Vindolar</span>
-                    <span className='vd-landing__brand-powered'>
-                        {localize('powered by')} <b>deriv</b>
+                    <BrandLogo wordmark={false} width={36} height={36} className='vd-landing__brand-logo' />
+                    <span className='vd-landing__brand-text'>
+                        <span className='vd-landing__brand-name'>Vindolar</span>
+                        <span className='vd-landing__brand-powered'>
+                            {localize('powered by')} <b>deriv</b>
+                        </span>
                     </span>
                 </div>
                 <nav className='vd-landing__nav' aria-label={localize('Main')}>

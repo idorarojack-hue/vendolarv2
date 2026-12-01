@@ -638,8 +638,13 @@ const AppWrapper = observer(() => {
                 </div>
             </div>
             <DesktopWrapper>
-                <div className={classNames('main__run-strategy-wrapper', { 'vd-hidden': !show_bot_controls })}>
-                    <RunStrategy />
+                {/* The Run bar sits at the top of the open side panel; with the panel folded it floats at the bottom. */}
+                <div
+                    className={classNames('main__run-strategy-wrapper', {
+                        'vd-hidden': !show_bot_controls || is_drawer_open,
+                    })}
+                >
+                    {!is_drawer_open && <RunStrategy />}
                 </div>
                 {/*
                  * The run panel (Summary / Transactions / Journal) must not live inside the Run bar:
@@ -647,8 +652,13 @@ const AppWrapper = observer(() => {
                  * panel ended up below the bottom of the screen — Run worked but showed nothing.
                  * It is on every tab: it also lists the trades placed from the tools, and its Reset clears them.
                  */}
-                <div className={classNames('vd-run-panel-slot', { 'vd-run-panel-slot--tools': !show_bot_controls })}>
-                    <RunPanel />
+                <div
+                    className={classNames('vd-run-panel-slot', {
+                        'vd-run-panel-slot--tools': !show_bot_controls,
+                        'vd-run-panel-slot--run-inside': show_bot_controls,
+                    })}
+                >
+                    <RunPanel run_controls={show_bot_controls && is_drawer_open ? <RunStrategy /> : null} />
                 </div>
                 <ChartModal />
                 <TradingViewModal />

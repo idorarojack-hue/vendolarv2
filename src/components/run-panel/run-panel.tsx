@@ -248,7 +248,13 @@ const StatisticsInfoModal = ({
     );
 };
 
-const RunPanel = observer(({ hide_run_controls = false }: { hide_run_controls?: boolean }) => {
+type TRunPanelProps = {
+    hide_run_controls?: boolean;
+    /** Desktop: the Run bar (Run · Execution · bot status), shown at the top of the open panel. */
+    run_controls?: React.ReactNode;
+};
+
+const RunPanel = observer(({ hide_run_controls = false, run_controls }: TRunPanelProps) => {
     const { run_panel, dashboard, transactions } = useStore();
     const { client } = useStore();
     const { isDesktop } = useDevice();
@@ -312,14 +318,17 @@ const RunPanel = observer(({ hide_run_controls = false }: { hide_run_controls?: 
 
     const footer = <DrawerFooter is_clear_stat_disabled={is_clear_stat_disabled} onClearStatClick={onClearStatClick} />;
 
-    const header = (
-        <DrawerHeader
-            is_clear_stat_disabled={is_clear_stat_disabled}
-            is_mobile={!isDesktop}
-            is_drawer_open={is_drawer_open}
-            onClearStatClick={onClearStatClick}
-        />
-    );
+    const header =
+        isDesktop && run_controls ? (
+            <div className='run-panel__run-bar'>{run_controls}</div>
+        ) : (
+            <DrawerHeader
+                is_clear_stat_disabled={is_clear_stat_disabled}
+                is_mobile={!isDesktop}
+                is_drawer_open={is_drawer_open}
+                onClearStatClick={onClearStatClick}
+            />
+        );
 
     // Shown on every tab; the Run controls under it (mobile) only where the Bot Builder bot is relevant.
     if (active_tour === 'bot_builder') return null;
