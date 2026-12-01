@@ -1,6 +1,7 @@
 import React from 'react';
 import classNames from 'classnames';
 import {
+    isLockedBot,
     MEMBERSHIP_ACTIONS,
     MEMBERSHIP_THEMES,
     TMembershipAction,
@@ -59,7 +60,10 @@ const BotIcon = () => (
 
 type TMembershipCardProps = {
     bot: TStoredBot;
-    is_owner: boolean;
+    /** The owner: can open every bot that has a file, including ones users can only look at. */
+    can_use: boolean;
+    /** Admin tab: also show "Hidden from users" and "Blocked" on the card. */
+    show_status?: boolean;
     loading: boolean;
     onView: () => void;
     onPurchaseWithoutLink: () => void;
@@ -70,7 +74,8 @@ type TMembershipCardProps = {
 /** One Membership Bots card: name, highlight figure, price, features and Purchase / View. */
 export const MembershipCard = ({
     bot,
-    is_owner,
+    can_use,
+    show_status = false,
     loading,
     onView,
     onPurchaseWithoutLink,
@@ -78,12 +83,21 @@ export const MembershipCard = ({
 }: TMembershipCardProps) => {
     const card = bot.membership ?? {};
     const action = membershipAction(bot);
-    const blocked = Boolean(bot.blocked && !is_owner);
+    const blocked = Boolean(bot.blocked && !can_use);
+    const show_blocked = Boolean(bot.blocked && (show_status || !can_use));
+    const show_hidden = Boolean(bot.hidden && show_status);
     const show_price = action === 'purchase' || Boolean(card.price);
     const features = card.features ?? [];
 
     let button: React.ReactNode = null;
-    if (action === 'purchase') {
+    if (can_use && !show_status && hasBotFile(bot) && isLockedBot(bot)) {
+        // The owner on the public page: users see Purchase / Blocked here, the owner just opens the bot.
+        button = (
+            <button type='button' className='vd-member__button' disabled={loading} onClick={onView}>
+                {loading ? localize('Loading…') : localize('Open bot')}
+            </button>
+        );
+    } else if (action === 'purchase') {
         const text = card.button_text || localize('Purchase');
         button =
             card.purchase_url && !blocked ? (
@@ -97,7 +111,7 @@ export const MembershipCard = ({
                     {blocked ? localize('Blocked') : text}
                 </button>
             );
-    } else if (action === 'view' && hasBotFile(bot)) {
+    } else if (action === 'view' && (hasBotFile(bot) || bot.locked)) {
         button = (
             <button type='button' className='vd-member__button' disabled={loading || blocked} onClick={onView}>
                 {loading
@@ -113,8 +127,8 @@ export const MembershipCard = ({
         <article
             className={classNames('vd-member', `vd-member--${card.theme ?? 'blue'}`, {
                 'vd-member--featured': card.featured,
-                'vd-preset--hidden': bot.hidden,
-                'vd-preset--blocked': bot.blocked,
+                'vd-preset--hidden': show_hidden,
+                'vd-preset--blocked': show_blocked,
             })}
         >
             <header className='vd-member__head'>
@@ -122,10 +136,10 @@ export const MembershipCard = ({
                     <BotIcon />
                 </span>
                 <div className='vd-member__names'>
-                    {(card.tag || bot.hidden || bot.blocked) && (
+                    {(card.tag || show_hidden || show_blocked) && (
                         <span className='vd-member__tag'>
-                            {bot.hidden ? localize('Hidden from users') : card.tag}
-                            {bot.blocked && <em className='vd-preset__blocked'>{localize('Blocked')}</em>}
+                            {show_hidden ? localize('Hidden from users') : card.tag}
+                            {show_blocked && <em className='vd-preset__blocked'>{localize('Blocked')}</em>}
                         </span>
                     )}
                     <h3 className='vd-member__name'>{bot.name}</h3>

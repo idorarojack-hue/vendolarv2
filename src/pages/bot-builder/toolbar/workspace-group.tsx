@@ -1,7 +1,5 @@
 import classNames from 'classnames';
 import { observer } from 'mobx-react-lite';
-import { requestPublish } from '@/components/vindolar/bot-library/publish-request';
-import { DBOT_TABS } from '@/constants/bot-contents';
 import { useDevice } from '@/hooks/useDevice';
 import { useStore } from '@/hooks/useStore';
 import { useOwner } from '@/services/vindolar/free-bots-api';
@@ -9,7 +7,6 @@ import {
     LabelPairedArrowRotateLeftMdRegularIcon,
     LabelPairedArrowRotateRightMdRegularIcon,
     LabelPairedArrowsRotateMdRegularIcon,
-    LabelPairedArrowUpFromBracketMdRegularIcon,
     LabelPairedChartLineMdRegularIcon,
     LabelPairedChartTradingviewMdRegularIcon,
     LabelPairedFloppyDiskMdRegularIcon,
@@ -25,9 +22,9 @@ import ToolbarIcon from './toolbar-icon';
 
 const WorkspaceGroup = observer(() => {
     const { dashboard, toolbar, load_modal, save_modal, client } = useStore();
-    const { setPreviewOnPopup, setChartModalVisibility, setTradingViewModalVisibility, setActiveTab } = dashboard;
+    const { setPreviewOnPopup, setChartModalVisibility, setTradingViewModalVisibility } = dashboard;
     const { toggleSaveModal } = save_modal;
-    // Saving and publishing are for the site owner only (checked on the server when publishing).
+    // Saving is for the site owner only. Publishing bots to the lists is done from the Admin tab.
     const { is_admin } = useOwner(client?.loginid);
     // Undo / Redo always look active (as asked); they do nothing when there is no step to undo or redo.
     const { has_redo_stack, has_undo_stack, onResetClick, onSortClick, onUndoClick, onZoomInOutClick } = toolbar;
@@ -83,25 +80,6 @@ const WorkspaceGroup = observer(() => {
                         </span>
                     }
                 />
-                {is_admin && (
-                    <ToolbarIcon
-                        popover_message={localize('Publish bot (Free, Premium or Membership)')}
-                        icon={
-                            <span
-                                className='toolbar__icon'
-                                id='db-toolbar__publish-button'
-                                data-testid='dt_toolbar_publish_button'
-                                role='button'
-                                onClick={() => {
-                                    requestPublish();
-                                    setActiveTab(DBOT_TABS.FREE_BOTS);
-                                }}
-                            >
-                                <LabelPairedArrowUpFromBracketMdRegularIcon />
-                            </span>
-                        }
-                    />
-                )}
                 <ToolbarIcon
                     popover_message={localize('Sort blocks')}
                     icon={

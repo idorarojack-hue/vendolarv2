@@ -64,7 +64,28 @@ export type TStoredBot = {
     /** Membership Bots only: the sales card (price, features, Purchase or View). */
     membership?: TMembershipCard;
     updated_at?: number;
+    /**
+     * Set by the server on the public list: users can see this bot but not get it (blocked, or a
+     * Purchase / Display-only card), so its file was left out. Never stored.
+     */
+    locked?: boolean;
 };
+
+/** Only the owner may open this bot: it is blocked, or its sales card isn't "View". */
+export const isLockedBot = (bot: TStoredBot) =>
+    Boolean(bot.blocked) || Boolean(bot.membership && (bot.membership.action ?? 'view') !== 'view');
+
+/**
+ * The list as users get it: hidden bots and locked bots come without their bot file, so the file
+ * can't be taken from the page. The owner gets the full list from the Admin tab.
+ */
+export const toPublicBots = (bots: TStoredBot[]): TStoredBot[] =>
+    bots.map(bot => {
+        if (!bot.hidden && !isLockedBot(bot)) return bot;
+        const { xml, xml_url, config, ...rest } = bot;
+        const has_file = Boolean(xml || xml_url || config);
+        return has_file ? { ...rest, locked: true } : rest;
+    });
 
 export const FREE_BOT_LIMITS = {
     max_bots: 100,

@@ -26,7 +26,7 @@ const getGreeting = (hour: number) => {
 /** Free bots on the Free Bots tab. */
 const FREE_BOT_COUNT = 8;
 /** Every tab except Dashboard and Tutorials is a tool. */
-const TOOL_COUNT = NAV_TABS.filter(tab => tab.key !== 'DASHBOARD' && tab.key !== 'TUTORIAL').length;
+const TOOL_COUNT = NAV_TABS.filter(tab => !['DASHBOARD', 'TUTORIAL', 'ADMIN'].includes(tab.key)).length;
 
 const OVERVIEW_SYMBOL = '1HZ100V';
 /** Volatility 100 (1s) ticks once a second, so a window of N minutes is N × 60 ticks. */

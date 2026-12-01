@@ -1,0 +1,33 @@
+.vd-admin {
+    &__sections {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 4px 0 8px;
+    }
+
+    &__section {
+        padding: 10px 18px;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.06);
+        color: inherit;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+
+        &:hover {
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        &.is-active {
+            border-color: #d6336c;
+            background: #a3123f;
+            color: #fff;
+        }
+    }
+
+    &__hint {
+        margin-top: 4px;
+    }
+}

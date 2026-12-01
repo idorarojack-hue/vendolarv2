@@ -20,7 +20,7 @@ const renderCard = (bot: TStoredBot, is_owner = false) => {
     render(
         <MembershipCard
             bot={bot}
-            is_owner={is_owner}
+            can_use={is_owner}
             loading={false}
             onView={onView}
             onPurchaseWithoutLink={onPurchaseWithoutLink}

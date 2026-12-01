@@ -10,6 +10,7 @@ import { loadBot, STRATEGY_LABELS, TBotConfig, TStrategyKey } from '@/services/v
 import { builtInBots } from '@/services/vindolar/built-in-bots';
 import {
     fetchBotXml,
+    fetchOwnerBots,
     fetchPublishedBots,
     publishBots,
     storeBotFile,
@@ -25,7 +26,6 @@ import {
     TMembershipDraft,
     toMembershipDraft,
 } from './membership-card';
-import { consumePendingPublish } from './publish-request';
 import './bot-library.scss';
 
 export const COLLECTION_NAMES: Record<TBotCollection, string> = {
@@ -519,14 +519,19 @@ type TBotLibraryProps = {
     empty_text?: string;
     /** Badge on each card when it isn't one of the strategy templates. */
     card_label?: string;
+    /** Admin tab: the owner's Add / Upload / Edit / Hide / Block / Delete / reorder controls. */
+    manage?: boolean;
 };
 
 /**
- * A list of bots the site owner manages. Everyone can load a bot into the Bot Builder; the
- * owner also gets Add (from the Bot Builder), Edit, Hide and Delete. Changes are saved through
- * /api/bots, which checks the owner's Deriv login.
+ * A list of bots the site owner manages.
+ *
+ * On the public pages it looks the same for everyone, the owner included: users load the bots they
+ * may use and only see locked ones (blocked, or Purchase / Display-only cards), while the owner can
+ * open every bot. With `manage` (the Admin tab, owner only) it adds the editing controls. Changes
+ * are saved through /api/bots, which checks the owner's Deriv login.
  */
-const BotLibrary = observer(({ collection, heading, empty_text, card_label }: TBotLibraryProps) => {
+const BotLibrary = observer(({ collection, heading, empty_text, card_label, manage = false }: TBotLibraryProps) => {
     const { quick_strategy, dashboard, client } = useStore();
     const owner = useOwner(client?.loginid);
     const [published, setPublished] = React.useState<TStoredBot[] | null>(null);
@@ -537,31 +542,48 @@ const BotLibrary = observer(({ collection, heading, empty_text, card_label }: TB
     const [busy, setBusy] = React.useState(false);
     const [uploads, setUploads] = React.useState<TBotFile[] | null>(null);
     const [upload_progress, setUploadProgress] = React.useState('');
+    const [load_error, setLoadError] = React.useState('');
     const file_input = React.useRef<HTMLInputElement>(null);
+    const is_manager = manage && owner.is_admin;
 
     React.useEffect(() => {
         let active = true;
-        fetchPublishedBots(collection).then(bots => {
-            if (!active) return;
-            setPublished(bots);
-            setReady(true);
-        });
+        // The owner gets the full list (files of locked bots included); everyone else the public one.
+        let request: Promise<TStoredBot[] | null>;
+        if (manage) {
+            if (!owner.is_admin) return undefined;
+            request = fetchOwnerBots(collection);
+        } else {
+            request = owner.is_admin
+                ? fetchOwnerBots(collection).catch(() => fetchPublishedBots(collection))
+                : fetchPublishedBots(collection);
+        }
+        request
+            .then(saved => {
+                if (!active) return;
+                setPublished(saved);
+                setLoadError('');
+                setReady(true);
+            })
+            .catch((e: Error) => {
+                if (!active) return;
+                setLoadError(e?.message ?? localize('The bot list could not be loaded.'));
+                setReady(true);
+            });
         return () => {
             active = false;
         };
-    }, [collection]);
-
-    // "Publish bot" in the Bot Builder toolbar opens the add form on the page it switched to.
-    React.useEffect(() => {
-        if (owner.is_admin && consumePendingPublish(collection)) setEditing('new');
-    }, [owner.is_admin, collection]);
+    }, [collection, manage, owner.is_admin]);
 
     const all_bots = published ?? builtInBots(collection);
-    const bots = owner.is_admin ? all_bots : all_bots.filter(bot => !bot.hidden);
-    const can_edit = owner.is_admin && owner.storage_ready && !busy;
+    const bots = is_manager ? all_bots : all_bots.filter(bot => !bot.hidden);
+    // Never edit a list that didn't load completely: saving it would drop bots or their files.
+    const can_edit = is_manager && owner.storage_ready && !busy && !load_error;
+    /** Users can only look at this bot (the owner can open it). */
+    const isLockedForMe = (bot: TStoredBot) => Boolean((bot.blocked || bot.locked) && !owner.is_admin);
 
     const loadIntoBuilder = async (bot: TStoredBot) => {
-        if (bot.blocked && !owner.is_admin) {
+        if (isLockedForMe(bot)) {
             setMessage({ tone: 'error', text: localize('This bot is blocked by the site owner.') });
             return;
         }
@@ -628,7 +650,14 @@ const BotLibrary = observer(({ collection, heading, empty_text, card_label }: TB
         }
         if (destination !== collection) {
             // Publishing to another page's list: add it to the front of that list.
-            const other = (await fetchPublishedBots(destination)) ?? builtInBots(destination);
+            let other: TStoredBot[];
+            try {
+                other = (await fetchOwnerBots(destination)) ?? builtInBots(destination);
+            } catch (e: any) {
+                setBusy(false);
+                setMessage({ tone: 'error', text: e?.message ?? localize('The bot list could not be loaded.') });
+                return;
+            }
             publish(
                 [bot, ...other.filter(b => b.id !== bot.id)],
                 localize('"{{name}}" published to {{list}}.', {
@@ -686,7 +715,7 @@ const BotLibrary = observer(({ collection, heading, empty_text, card_label }: TB
             const base =
                 destination === collection
                     ? all_bots
-                    : ((await fetchPublishedBots(destination)) ?? builtInBots(destination));
+                    : ((await fetchOwnerBots(destination)) ?? builtInBots(destination));
             const saved = await publishBots([...added, ...base], destination);
             if (destination === collection) setPublished(saved);
             setUploads(null);
@@ -749,14 +778,24 @@ const BotLibrary = observer(({ collection, heading, empty_text, card_label }: TB
         publish(next, localize('Order saved.'));
     };
 
+    // Admin tab: nothing until the owner check has passed.
+    if (manage && !owner.is_admin) return null;
     // Nothing to show a visitor: keep the page clean.
-    if (!owner.is_admin && ready && bots.length === 0 && !empty_text) return null;
+    if (!is_manager && ready && bots.length === 0 && !empty_text) return null;
 
     return (
         <section className='vd-bot-library' aria-label={heading ?? localize(COLLECTION_NAMES[collection])}>
             {heading && <h2 className='vd-bot-library__heading'>{heading}</h2>}
 
-            {owner.is_admin && (
+            {is_manager && load_error && (
+                <p role='alert' className='vd-message vd-message--error'>
+                    {localize('{{error}} Editing is off until the list loads. Reload the page to try again.', {
+                        error: load_error,
+                    })}
+                </p>
+            )}
+
+            {is_manager && (
                 <div className='vd-fb-admin__bar'>
                     <span className='vd-fb-admin__badge'>{localize('Owner')}</span>
                     <p>
@@ -809,7 +848,7 @@ const BotLibrary = observer(({ collection, heading, empty_text, card_label }: TB
 
             {ready && bots.length === 0 && (
                 <p className='vd-page__note'>
-                    {owner.is_admin
+                    {is_manager
                         ? localize(
                               'No bots here yet. Upload your bot files (.xml), or build one in the Bot Builder and press "+ Add bot".'
                           )
@@ -824,7 +863,7 @@ const BotLibrary = observer(({ collection, heading, empty_text, card_label }: TB
             >
                 {bots.map((bot, index) => {
                     const strategy = bot.config?.strategy as TStrategyKey | undefined;
-                    const owner_actions = owner.is_admin && (
+                    const owner_actions = is_manager && (
                         <div className='vd-fb-admin__card-actions'>
                             <button type='button' disabled={!can_edit} onClick={() => setEditing(bot)}>
                                 {localize('Edit')}
@@ -873,7 +912,8 @@ const BotLibrary = observer(({ collection, heading, empty_text, card_label }: TB
                             <MembershipCard
                                 key={bot.id}
                                 bot={bot}
-                                is_owner={owner.is_admin}
+                                can_use={owner.is_admin}
+                                show_status={is_manager}
                                 loading={loading === bot.id}
                                 onView={() => loadIntoBuilder(bot)}
                                 onPurchaseWithoutLink={() =>
@@ -893,16 +933,18 @@ const BotLibrary = observer(({ collection, heading, empty_text, card_label }: TB
                         <article
                             key={bot.id}
                             className={classNames('vd-card vd-preset', {
-                                'vd-preset--hidden': bot.hidden,
-                                'vd-preset--blocked': bot.blocked,
+                                'vd-preset--hidden': is_manager && bot.hidden,
+                                'vd-preset--blocked': (is_manager && bot.blocked) || isLockedForMe(bot),
                             })}
                         >
                             <div className='vd-preset__top'>
                                 <span className='vd-field__label'>
-                                    {bot.hidden
+                                    {is_manager && bot.hidden
                                         ? localize('Hidden from users')
                                         : localize(card_label ?? COLLECTION_NAMES[collection])}
-                                    {bot.blocked && <em className='vd-preset__blocked'>{localize('Blocked')}</em>}
+                                    {((is_manager && bot.blocked) || isLockedForMe(bot)) && (
+                                        <em className='vd-preset__blocked'>{localize('Blocked')}</em>
+                                    )}
                                 </span>
                                 <span className='vd-card__badge vd-card__badge--teal'>
                                     {strategy && STRATEGY_LABELS[strategy]
@@ -933,13 +975,13 @@ const BotLibrary = observer(({ collection, heading, empty_text, card_label }: TB
                             <button
                                 type='button'
                                 className='vd-primary-button vd-preset__open'
-                                disabled={!!loading || (bot.blocked && !owner.is_admin)}
-                                title={bot.blocked ? localize('This bot is blocked by the site owner.') : undefined}
+                                disabled={!!loading || isLockedForMe(bot)}
+                                title={isLockedForMe(bot) ? localize('This bot is blocked by the site owner.') : undefined}
                                 onClick={() => loadIntoBuilder(bot)}
                             >
                                 {loading === bot.id
                                     ? localize('Loading…')
-                                    : bot.blocked && !owner.is_admin
+                                    : isLockedForMe(bot)
                                       ? localize('Blocked')
                                       : localize('Load bot')}
                                 <LabelPairedArrowUpRightCaptionRegularIcon

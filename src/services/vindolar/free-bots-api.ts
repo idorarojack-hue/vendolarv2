@@ -55,6 +55,18 @@ export const fetchPublishedBots = async (collection: TBotCollection = 'free'): P
     }
 };
 
+/**
+ * Owner only: the full list, including the files of hidden and locked bots. Rejects (instead of
+ * falling back) so the Admin tab never edits an incomplete list.
+ */
+export const fetchOwnerBots = async (collection: TBotCollection = 'free'): Promise<TStoredBot[] | null> => {
+    if (isDevOwner()) return fetchPublishedBots(collection);
+    const response = await fetch(`${botsUrl(collection)}&view=owner`, { headers: authHeaders(), cache: 'no-store' });
+    const data = await readJson(response);
+    if (!response.ok || !data) throw new Error(data?.error ?? 'The bot list could not be loaded.');
+    return Array.isArray(data.bots) ? data.bots : null;
+};
+
 /** Owner only. Replaces the published list; rejects with the server's reason. */
 export const publishBots = async (bots: TStoredBot[], collection: TBotCollection = 'free'): Promise<TStoredBot[]> => {
     if (isDevOwner()) {

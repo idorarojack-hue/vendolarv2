@@ -104,6 +104,10 @@ export const readBots = async (collection: TBotCollection = 'free'): Promise<TSt
 
 export const writeBots = async (input: unknown, collection: TBotCollection = 'free'): Promise<TStoredBot[]> => {
     assertStorage();
+    // A list as users see it has locked bots without their files; saving it would delete those files.
+    if (Array.isArray(input) && input.some(bot => (bot as TStoredBot | null)?.locked)) {
+        throw new HttpError(409, 'This list is missing bot files. Reload the Admin tab and try again.');
+    }
     let bots: TStoredBot[];
     try {
         bots = sanitizeBots(input);

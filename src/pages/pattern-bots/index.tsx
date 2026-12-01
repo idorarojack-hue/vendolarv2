@@ -12,7 +12,7 @@ import { useVolatilitySymbols } from '@/hooks/useMarketData';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { useStore } from '@/hooks/useStore';
 import { createDigitStrategy, getPreset } from '@/services/vindolar/digit-strategies';
-import { fetchPublishedBots, publishBots, useOwner } from '@/services/vindolar/free-bots-api';
+import { fetchOwnerBots, fetchPublishedBots, publishBots, useOwner } from '@/services/vindolar/free-bots-api';
 import { TStoredBot } from '@/services/vindolar/free-bots-schema';
 import {
     builtInPresetRecords,
@@ -47,7 +47,8 @@ const PresetCard = ({
     preset: TEffectivePreset;
     number: number;
     is_selected: boolean;
-    onOpen: () => void;
+    /** Public page only; the Admin tab lists the presets for editing. */
+    onOpen?: () => void;
     owner?: TOwnerActions;
 }) => {
     const { state } = useAutoTrader(`pattern-${preset.id}`);
@@ -86,10 +87,12 @@ const PresetCard = ({
                     <dd>{localize('{{n}} digits', { n: preset.default_confirmation })}</dd>
                 </div>
             </dl>
-            <button type='button' className='vd-primary-button vd-preset__open' onClick={onOpen}>
-                {is_selected ? localize('Open below') : localize('Open bot')}
-                <LabelPairedArrowUpRightCaptionRegularIcon height='16px' width='16px' fill='currentColor' />
-            </button>
+            {onOpen && (
+                <button type='button' className='vd-primary-button vd-preset__open' onClick={onOpen}>
+                    {is_selected ? localize('Open below') : localize('Open bot')}
+                    <LabelPairedArrowUpRightCaptionRegularIcon height='16px' width='16px' fill='currentColor' />
+                </button>
+            )}
             {owner && (
                 <div className='vd-fb-admin__card-actions vd-fb-admin__card-actions--preset'>
                     <button type='button' disabled={owner.disabled} onClick={owner.onEdit}>
@@ -290,28 +293,43 @@ const PresetRunner = ({ preset }: { preset: TEffectivePreset }) => {
     );
 };
 
-const PatternBots = observer(() => {
+/**
+ * The preset bots. On the Membership Bots page everyone (the owner included) sees the visible presets
+ * and can open them; with `manage` (Admin tab, owner only) they come with the editing controls.
+ */
+export const PresetList = observer(({ manage = false }: { manage?: boolean }) => {
     const { client } = useStore();
     const owner = useOwner(client?.loginid);
+    const is_manager = manage && owner.is_admin;
     const [selected, setSelected] = usePersistentState<string | null>('vd_pattern_selected', null);
     const [records, setRecords] = React.useState<TStoredBot[] | null>(null);
     const [editing, setEditing] = React.useState<{ preset: TEffectivePreset; is_copy: boolean } | null>(null);
     const [busy, setBusy] = React.useState(false);
     const [message, setMessage] = React.useState<{ tone: 'error' | 'ok'; text: string } | null>(null);
+    const [load_error, setLoadError] = React.useState('');
 
     React.useEffect(() => {
         let active = true;
-        fetchPublishedBots(PRESET_LIST).then(saved => active && setRecords(saved));
+        if (manage && !owner.is_admin) return undefined;
+        const request = manage ? fetchOwnerBots(PRESET_LIST) : fetchPublishedBots(PRESET_LIST);
+        request
+            .then(saved => {
+                if (!active) return;
+                setRecords(saved);
+                setLoadError('');
+            })
+            .catch((e: Error) => active && setLoadError(e?.message ?? localize('The presets could not be loaded.')));
         return () => {
             active = false;
         };
-    }, []);
+    }, [manage, owner.is_admin]);
 
     const all_presets = effectivePresets(records);
-    const presets = owner.is_admin ? all_presets : all_presets.filter(p => !p.hidden);
+    const presets = is_manager ? all_presets : all_presets.filter(p => !p.hidden);
     const preset = presets.find(p => p.id === selected) ?? null;
     const missing = deletedPresets(records);
-    const can_edit = owner.is_admin && owner.storage_ready && !busy;
+    // Never edit a list that didn't load completely.
+    const can_edit = is_manager && owner.storage_ready && !busy && !load_error;
     // The owner edits the saved list, or the coded presets the first time.
     const current_records = records ?? builtInPresetRecords();
 
@@ -382,23 +400,27 @@ const PatternBots = observer(() => {
         },
     });
 
-    return (
-        <div className='vd-page vd-page--dark'>
-            <PageBackdrop />
-            <ToolHero
-                eyebrow={localize('Vindolar · Bots')}
-                title={localize('Membership Bots')}
-                subtitle={localize('Premium automated strategies — unlock with purchase.')}
-            />
-            {/* Membership cards the owner publishes (price, features, Purchase / View); hidden when empty. */}
-            <BotLibrary collection='premium-ai' card_label='Membership bot' />
-            <p className='vd-page__note'>
-                {localize(
-                    'These bots follow fixed rules on recent digits and switch to a recovery rule after a loss. Digits are random, so no pattern guarantees a win — use the stop loss.'
-                )}
-            </p>
+    if (manage && !owner.is_admin) return null;
 
-            {owner.is_admin && (
+    const status = message && (
+        <p
+            role={message.tone === 'error' ? 'alert' : 'status'}
+            className={`vd-message vd-message--${message.tone === 'error' ? 'error' : 'success'}`}
+        >
+            {message.text}
+        </p>
+    );
+
+    if (is_manager) {
+        return (
+            <section className='vd-bot-library' aria-label={localize('Membership presets')}>
+                {load_error && (
+                    <p role='alert' className='vd-message vd-message--error'>
+                        {localize('{{error}} Editing is off until the list loads. Reload the page to try again.', {
+                            error: load_error,
+                        })}
+                    </p>
+                )}
                 <div className='vd-fb-admin__bar'>
                     <span className='vd-fb-admin__badge'>{localize('Owner')}</span>
                     <p>
@@ -436,17 +458,35 @@ const PatternBots = observer(() => {
                         </button>
                     )}
                 </div>
-            )}
+                {status}
+                <div className='vd-page__grid vd-preset-grid'>
+                    {presets.map((p, i) => (
+                        <PresetCard
+                            key={p.id}
+                            preset={p}
+                            number={i + 1}
+                            is_selected={false}
+                            owner={ownerActions(p, i)}
+                        />
+                    ))}
+                </div>
+                {editing && (
+                    <PresetEditor
+                        key={`${editing.preset.id}-${editing.is_copy}`}
+                        preset={editing.preset}
+                        is_copy={editing.is_copy}
+                        busy={busy}
+                        onCancel={() => setEditing(null)}
+                        onSave={saveRecord}
+                    />
+                )}
+            </section>
+        );
+    }
 
-            {message && (
-                <p
-                    role={message.tone === 'error' ? 'alert' : 'status'}
-                    className={`vd-message vd-message--${message.tone === 'error' ? 'error' : 'success'}`}
-                >
-                    {message.text}
-                </p>
-            )}
-
+    return (
+        <>
+            {status}
             <div className='vd-page__grid vd-preset-grid'>
                 {presets.map((p, i) => (
                     <PresetCard
@@ -455,7 +495,6 @@ const PatternBots = observer(() => {
                         number={i + 1}
                         is_selected={p.id === selected}
                         onOpen={() => open(p.id)}
-                        owner={owner.is_admin ? ownerActions(p, i) : undefined}
                     />
                 ))}
             </div>
@@ -467,18 +506,28 @@ const PatternBots = observer(() => {
                     <PresetRunner key={preset.id} preset={preset} />
                 </div>
             )}
-            {editing && (
-                <PresetEditor
-                    key={`${editing.preset.id}-${editing.is_copy}`}
-                    preset={editing.preset}
-                    is_copy={editing.is_copy}
-                    busy={busy}
-                    onCancel={() => setEditing(null)}
-                    onSave={saveRecord}
-                />
-            )}
-        </div>
+        </>
     );
 });
+
+/** Membership Bots page: the same for everyone; the owner edits these lists from the Admin tab. */
+const PatternBots = () => (
+    <div className='vd-page vd-page--dark'>
+        <PageBackdrop />
+        <ToolHero
+            eyebrow={localize('Vindolar · Bots')}
+            title={localize('Membership Bots')}
+            subtitle={localize('Premium automated strategies — unlock with purchase.')}
+        />
+        {/* Membership cards the owner publishes (price, features, Purchase / View); hidden when empty. */}
+        <BotLibrary collection='premium-ai' card_label='Membership bot' />
+        <p className='vd-page__note'>
+            {localize(
+                'These bots follow fixed rules on recent digits and switch to a recovery rule after a loss. Digits are random, so no pattern guarantees a win — use the stop loss.'
+            )}
+        </p>
+        <PresetList />
+    </div>
+);
 
 export default PatternBots;

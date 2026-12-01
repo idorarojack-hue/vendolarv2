@@ -38,6 +38,8 @@ export const NAV_TABS = [
     { key: 'MARKET_SCANNER', id: 'id-market-scanner', hash: 'market_scanner', label: 'Pulse AI Scanner' },
     { key: 'REPORTS', id: 'id-reports', hash: 'reports', label: 'Reports' },
     { key: 'TUTORIAL', id: 'id-tutorials', hash: 'tutorial', label: 'Tutorials' },
+    // Owner only, and kept last: other visitors don't get this tab, so no other tab's index changes.
+    { key: 'ADMIN', id: 'id-admin', hash: 'admin', label: 'Admin' },
 ] as const;
 
 export type TNavTabKey = (typeof NAV_TABS)[number]['key'];
@@ -52,7 +54,10 @@ export const TAB_IDS: string[] = NAV_TABS.map(tab => tab.id);
 
 export const TAB_HASHES: string[] = NAV_TABS.map(tab => tab.hash);
 
-// Last tab in the navigation bar; used for the mobile scroll shadow.
-export const LAST_TAB_ID = TAB_IDS[TAB_IDS.length - 1];
+/** Tabs only the site owner sees. */
+export const OWNER_ONLY_TABS: TNavTabKey[] = ['ADMIN'];
+
+// Last tab everyone sees in the navigation bar; used for the mobile scroll shadow.
+export const LAST_TAB_ID = NAV_TABS.filter(tab => !OWNER_ONLY_TABS.includes(tab.key)).slice(-1)[0].id;
 
 export const DEBOUNCE_INTERVAL_TIME = 500;

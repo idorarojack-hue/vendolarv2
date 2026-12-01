@@ -12,13 +12,22 @@ import TradeTypeConfirmationModal from '@/components/trade-type-confirmation-mod
 import TradingViewModal from '@/components/trading-view-chart/trading-view-modal';
 import FloatingScanner from '@/components/vindolar/floating-scanner';
 import PulseWindow, { openPulseScanner } from '@/components/vindolar/pulse-window';
-import { DBOT_TABS, LAST_TAB_ID, NAV_TABS, TAB_HASHES, TAB_IDS, TNavTabKey } from '@/constants/bot-contents';
+import {
+    DBOT_TABS,
+    LAST_TAB_ID,
+    NAV_TABS,
+    OWNER_ONLY_TABS,
+    TAB_HASHES,
+    TAB_IDS,
+    TNavTabKey,
+} from '@/constants/bot-contents';
 import { api_base, updateWorkspaceName } from '@/external/bot-skeleton';
 import { CONNECTION_STATUS } from '@/external/bot-skeleton/services/api/observables/connection-status-stream';
 import { isDbotRTL } from '@/external/bot-skeleton/utils/workspace';
 import { useApiBase } from '@/hooks/useApiBase';
 import { useDevice } from '@/hooks/useDevice';
 import { useStore } from '@/hooks/useStore';
+import { useOwner } from '@/services/vindolar/free-bots-api';
 import {
     disableUrlParameterApplication,
     enableUrlParameterApplication,
@@ -82,6 +91,7 @@ const SpeedTrader = lazy(() => import('../speed-trader'));
 const Automated = lazy(() => import('../automated'));
 const StrategyTester = lazy(() => import('../strategy-tester'));
 const Reports = lazy(() => import('../reports'));
+const Admin = lazy(() => import('../admin'));
 
 const NAV_ICON_PROPS = { height: '16px', width: '16px', fill: 'currentColor' };
 
@@ -119,6 +129,8 @@ const AppWrapper = observer(() => {
     };
     const { clear } = summary_card;
     const { DASHBOARD, BOT_BUILDER } = DBOT_TABS;
+    const { client } = useStore();
+    const owner = useOwner(client?.loginid);
     const init_render = React.useRef(true);
     // Url hash per tab, in tab order (see NAV_TABS in constants/bot-contents.ts)
     const hash = TAB_HASHES;
@@ -210,6 +222,12 @@ const AppWrapper = observer(() => {
         previous_tab.current = active_tab;
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [active_tab]);
+
+    // The Admin tab is the owner's only; anyone else who reaches it (old link, typed #admin) goes home.
+    React.useEffect(() => {
+        if (active_tab === DBOT_TABS.ADMIN && owner.checked && !owner.is_admin) setActiveTab(DBOT_TABS.DASHBOARD);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [active_tab, owner.checked, owner.is_admin]);
 
     // Follow the url hash (links, browser back/forward, typed urls): open the tab it names.
     React.useEffect(() => {
@@ -550,6 +568,20 @@ const AppWrapper = observer(() => {
                 </Suspense>
             ),
         },
+        ADMIN: {
+            icon: (
+                <svg width='16' height='16' viewBox='0 0 16 16' fill='none' aria-hidden='true'>
+                    <path
+                        d='M8 1.5 2.5 3.6v3.9c0 3.3 2.3 6 5.5 7 3.2-1 5.5-3.7 5.5-7V3.6Z'
+                        stroke='currentColor'
+                        strokeWidth='1.5'
+                        strokeLinejoin='round'
+                    />
+                    <path d='m5.6 8 1.7 1.7 3.2-3.4' stroke='currentColor' strokeWidth='1.5' strokeLinecap='round' />
+                </svg>
+            ),
+            content: withLoader(<Admin />),
+        },
         TUTORIAL: {
             icon: <LegacyGuide1pxIcon height='16px' width='16px' fill='currentColor' />,
             content: (
@@ -579,7 +611,7 @@ const AppWrapper = observer(() => {
                     <div>
                         {!isDesktop && left_tab_shadow && <span className='tabs-shadow tabs-shadow--left' />}{' '}
                         <Tabs active_index={active_tab} className='main__tabs' onTabItemClick={handleTabChange} top>
-                            {NAV_TABS.map(tab => {
+                            {NAV_TABS.filter(tab => owner.is_admin || !OWNER_ONLY_TABS.includes(tab.key)).map(tab => {
                                 const page = tab_pages[tab.key];
                                 return (
                                     <div
