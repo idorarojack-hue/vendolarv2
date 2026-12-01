@@ -15,6 +15,7 @@ import { AppLogo } from '../app-logo';
 import AccountSwitcher from './account-switcher';
 import MenuItems from './menu-items';
 import MobileMenu from './mobile-menu';
+import ViewSwitch from './view-switch';
 import './header.scss';
 
 const AppHeader = observer(() => {
@@ -237,6 +238,8 @@ const AppHeader = observer(() => {
                 <Wrapper variant='left'>
                     <MobileMenu onLogout={handleLogout} />
                     <AppLogo />
+                    {/* Phones in desktop view: switch back. Next to the logo so it is always on screen. */}
+                    <ViewSwitch />
                     {/* Phones reach Reports from the tab strip and the menu; the link would push the header off-screen. */}
                     {isDesktop && (
                         <a className='app-header__reports' href='#reports'>

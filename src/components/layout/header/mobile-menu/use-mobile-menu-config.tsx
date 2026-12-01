@@ -1,9 +1,11 @@
 import { ComponentProps, ReactNode, useMemo } from 'react';
 import useThemeSwitcher from '@/hooks/useThemeSwitcher';
+import { useViewMode } from '@/hooks/useViewMode';
 import RootStore from '@/stores/root-store';
 import { LegacyLogout1pxIcon, LegacyTheme1pxIcon } from '@deriv/quill-icons/Legacy';
 import { useTranslations } from '@deriv-com/translations';
 import { ToggleSwitch } from '@deriv-com/ui';
+import { MonitorIcon } from '../view-switch';
 
 export type TSubmenuSection = 'accountSettings' | 'cashier' | 'reports';
 
@@ -28,6 +30,7 @@ const useMobileMenuConfig = (
 ) => {
     const { localize } = useTranslations();
     const { is_dark_mode_on, toggleTheme } = useThemeSwitcher();
+    const { is_phone, switchTo } = useViewMode();
 
     const menuConfig = useMemo((): TMenuConfig[] => {
 
@@ -50,6 +53,14 @@ const useMobileMenuConfig = (
                 // For desktop menu items, see:
                 // src/components/layout/header/header-config.tsx
 
+                // Phones only: show the full desktop layout (switch back with "Mobile view" in the header).
+                is_phone && {
+                    as: 'button',
+                    label: localize('Desktop view'),
+                    LeftComponent: MonitorIcon,
+                    RightComponent: <ToggleSwitch value={false} onChange={() => switchTo('desktop')} />,
+                    onClick: () => switchTo('desktop'),
+                },
                 // Conditionally include theme toggle based on brand config
                 enableThemeToggle && {
                     as: 'button',
@@ -72,6 +83,8 @@ const useMobileMenuConfig = (
     }, [
         client,
         onLogout,
+        is_phone,
+        switchTo,
         is_dark_mode_on,
         toggleTheme,
         localize,

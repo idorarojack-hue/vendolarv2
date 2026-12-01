@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { VIEW_MODE_CHANGE_EVENT } from '@/utils/view-mode';
 
 /**
  * One phone / desktop rule for the whole app, matching the styles: phone up to 767 px, desktop from 768 px.
@@ -20,9 +21,15 @@ const subscribe = (query: string) => (onChange: () => void) => {
     // Older Safari only has addListener.
     if (list.addEventListener) list.addEventListener('change', onChange);
     else list.addListener(onChange);
+    // Some browsers don't report a media change when the page's viewport setting changes (the
+    // Desktop view / Mobile view switch), so check again on resize and on the switch itself.
+    window.addEventListener('resize', onChange);
+    window.addEventListener(VIEW_MODE_CHANGE_EVENT, onChange);
     return () => {
         if (list.removeEventListener) list.removeEventListener('change', onChange);
         else list.removeListener(onChange);
+        window.removeEventListener('resize', onChange);
+        window.removeEventListener(VIEW_MODE_CHANGE_EVENT, onChange);
     };
 };
 

@@ -283,12 +283,14 @@ const RunPanel = observer(({ hide_run_controls = false }: { hide_run_controls?: 
         return () => globalObserver.unregister(TOOL_CONTRACT_EVENT, onToolContract);
     }, [transactions]);
 
+    // Phones start with the panel folded. Also fold it when a phone switches from desktop view back to
+    // mobile view, or it would cover the whole screen.
     React.useEffect(() => {
         if (!isDesktop) {
             toggleDrawer(false);
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [isDesktop]);
 
     const content = (
         <DrawerContent

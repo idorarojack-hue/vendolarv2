@@ -1,0 +1,60 @@
+// Sized for a phone zoomed out to the desktop layout, so it stays easy to tap.
+.vd-view-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 18px;
+    margin: 0 12px;
+    border: 0;
+    border-radius: 10px;
+    background: #a3123f;
+    color: #fff;
+    font-size: 16px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover {
+        background: #bd1a4c;
+    }
+
+    &__icon {
+        width: 20px;
+        height: 20px;
+    }
+}
+
+.vd-view-hint {
+    position: fixed;
+    top: 12px;
+    left: 50%;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: min(560px, calc(100vw - 32px));
+    padding: 14px 16px;
+    transform: translateX(-50%);
+    border-radius: 12px;
+    background: #1d1b22;
+    color: #fff;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+
+    p {
+        margin: 0;
+        font-size: 14px;
+        line-height: 1.45;
+    }
+
+    &__close {
+        flex-shrink: 0;
+        padding: 8px 16px;
+        border: 0;
+        border-radius: 8px;
+        background: #a3123f;
+        color: #fff;
+        font-weight: 700;
+        cursor: pointer;
+    }
+}
