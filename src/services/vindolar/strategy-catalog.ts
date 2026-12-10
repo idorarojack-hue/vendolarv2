@@ -5,6 +5,7 @@
 import type { TStrategy } from './auto-trader';
 import { createDigitStrategy, getPreset, parityRule, PATTERN_PRESETS, rangeBounceRule } from './digit-strategies';
 import { createPriceStrategy, PRICE_STRATEGIES } from './indicators';
+import { SCANNER_HISTORY, scannerRule } from './scanner-rules';
 import { DIGIT_STRATEGIES } from './stat-strategies';
 
 export type TCatalogEntry = {
@@ -75,10 +76,16 @@ export const STRATEGY_CATALOG: TCatalogEntry[] = [
     {
         id: 'scanner-default',
         group: 'Market Scanner',
-        name: 'Scanner setup · Over 2 / Under 7',
-        description: '3 digits in a row at 0-2 → Over 2; 3 digits at 7-9 → Under 7.',
+        name: 'Scanner setups · digit percentages',
+        description:
+            'The five Pulse AI Scanner setups: top three digits, even strong, low / high digits fading, three odd digits.',
         create: ({ symbol }) =>
-            createDigitStrategy({ name: 'Market Scanner', markets: [symbol], rule: rangeBounceRule(3, 2, 7) }),
+            createDigitStrategy({
+                name: 'Market Scanner',
+                markets: [symbol],
+                rule: scannerRule(),
+                history: SCANNER_HISTORY,
+            }),
     },
     ...PRICE_STRATEGIES.map(s => ({
         id: `auto-${s.id}`,

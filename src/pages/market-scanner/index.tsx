@@ -1,61 +1,67 @@
 import React from 'react';
 import classNames from 'classnames';
 import AutoSession from '@/components/vindolar/auto-session';
-import NumberField from '@/components/vindolar/number-field';
+import ToolHero, { PageBackdrop } from '@/components/vindolar/tool-hero';
 import { useAutoTrader } from '@/hooks/useAutoTrader';
 import { useMarketDataStatus, useTicks, useVolatilitySymbols } from '@/hooks/useMarketData';
 import { usePersistentState } from '@/hooks/usePersistentState';
-import { computeDigitStats } from '@/services/vindolar/digit-stats';
-import { createDigitStrategy, rangeBounceRule } from '@/services/vindolar/digit-strategies';
+import { createDigitStrategy } from '@/services/vindolar/digit-strategies';
 import { TMarketSymbol } from '@/services/vindolar/market-data';
-import ToolHero, { PageBackdrop } from '@/components/vindolar/tool-hero';
+import {
+    ALL_SCANNER_RULES,
+    SCANNER_HISTORY,
+    SCANNER_RULES,
+    scannerRule,
+    scannerSignals,
+    scannerStats,
+    STATS_WINDOW,
+    topThreeDigits,
+    TREND_LAG,
+    TScannerRuleId,
+} from '@/services/vindolar/scanner-rules';
 import { localize } from '@deriv-com/translations';
 
 const ID = 'market-scanner';
-const STATS_WINDOW = 100;
 
-type TSetup = { over: number; under: number; count: number; use_over: boolean; use_under: boolean };
+const tradeLabel = (contract_type: string, digit?: number) => {
+    if (contract_type === 'DIGITOVER') return `${localize('Over')} ${digit}`;
+    if (contract_type === 'DIGITUNDER') return `${localize('Under')} ${digit}`;
+    return contract_type === 'DIGITEVEN' ? localize('Even') : localize('Odd');
+};
 
-const ScannerRow = ({ market, setup }: { market: TMarketSymbol; setup: TSetup }) => {
-    const ticks = useTicks(market.symbol, STATS_WINDOW);
-    const stats = React.useMemo(() => computeDigitStats(ticks, 4), [ticks]);
+const ScannerRow = ({ market, enabled }: { market: TMarketSymbol; enabled: TScannerRuleId[] }) => {
+    const ticks = useTicks(market.symbol, SCANNER_HISTORY);
+    const digits = React.useMemo(() => ticks.map(t => t.digit), [ticks]);
+    const stats = React.useMemo(() => scannerStats(digits), [digits]);
+    const signals = React.useMemo(() => scannerSignals(digits, enabled), [digits, enabled]);
     const latest = ticks[ticks.length - 1];
-    const recent = ticks.slice(-setup.count).map(t => t.digit);
-    const has_run = recent.length === setup.count;
-    const over_ready = setup.use_over && has_run && recent.every(d => d <= setup.over);
-    const under_ready = setup.use_under && has_run && recent.every(d => d >= setup.under);
-    const top = stats.most[0];
+    const top = stats ? topThreeDigits(stats.now) : [];
 
     return (
-        <tr className={classNames({ 'is-ready': over_ready || under_ready })}>
+        <tr className={classNames({ 'is-ready': signals.length > 0 })}>
             <td>
                 <strong>{market.name}</strong>
-                <small className='vd-scanner__live'>{ticks.length ? localize('Live') : localize('Loading…')}</small>
+                <small className='vd-scanner__live'>
+                    {stats ? localize('Live') : `${localize('Loading…')} ${ticks.length}/${SCANNER_HISTORY}`}
+                </small>
             </td>
             <td className='vd-scanner__num'>{latest ? latest.quote.toFixed(market.pip_size) : '—'}</td>
-            <td className='vd-scanner__num'>{ticks.slice(-3).map(t => t.digit).join(', ') || '—'}</td>
+            <td className='vd-scanner__num'>{digits.slice(-3).join(', ') || '—'}</td>
             <td>
                 <span className='vd-scanner__pill'>
-                    {top !== undefined ? `${localize('Top')} ${top} (${stats.percentages[top].toFixed(0)}%)` : '—'} | O&gt;4{' '}
-                    {stats.over.toFixed(0)}% | U&lt;5 {stats.under.toFixed(0)}%
+                    {stats ? top.map(d => `${d} (${stats.now[d].toFixed(1)}%)`).join(' · ') : '—'}
                 </span>
             </td>
             <td>
-                {setup.use_over ? (
-                    <span className={classNames('vd-scanner__flag', { 'is-on': over_ready })}>
-                        {localize('Over')} {setup.over} · {over_ready ? localize('Yes') : localize('No')}
-                    </span>
+                {signals.length ? (
+                    signals.map(({ id, trade }) => (
+                        <span key={id} className='vd-scanner__flag is-on' title={trade.reason}>
+                            {SCANNER_RULES.find(rule => rule.id === id)?.name} →{' '}
+                            {tradeLabel(trade.contract_type, trade.digit)}
+                        </span>
+                    ))
                 ) : (
-                    '—'
-                )}
-            </td>
-            <td>
-                {setup.use_under ? (
-                    <span className={classNames('vd-scanner__flag', { 'is-on': under_ready })}>
-                        {localize('Under')} {setup.under} · {under_ready ? localize('Yes') : localize('No')}
-                    </span>
-                ) : (
-                    '—'
+                    <span className='vd-scanner__flag'>{localize('No setup')}</span>
                 )}
             </td>
         </tr>
@@ -67,25 +73,26 @@ const MarketScanner = () => {
     const is_connected = useMarketDataStatus();
     const { state } = useAutoTrader(ID);
     const is_running = !['idle', 'stopped'].includes(state.status);
-    const [setup, setSetup] = usePersistentState<TSetup>('vd_scanner_setup', {
-        over: 2,
-        under: 7,
-        count: 3,
-        use_over: true,
-        use_under: true,
-    });
+    const [saved, setEnabled] = usePersistentState<TScannerRuleId[]>('vd_scanner_rules', ALL_SCANNER_RULES);
+    // Only setups that still exist, in the scanner's order.
+    const enabled = React.useMemo(() => ALL_SCANNER_RULES.filter(id => saved.includes(id)), [saved]);
     const [filter, setFilter] = React.useState('');
-    const update = (patch: Partial<TSetup>) => setSetup(previous => ({ ...previous, ...patch }));
+    const toggle = (id: TScannerRuleId, on: boolean) =>
+        setEnabled(previous => (on ? [...previous.filter(x => x !== id), id] : previous.filter(x => x !== id)));
 
     const shown = symbols.filter(
-        s => !filter || s.name.toLowerCase().includes(filter.toLowerCase()) || s.symbol.toLowerCase().includes(filter.toLowerCase())
+        s =>
+            !filter ||
+            s.name.toLowerCase().includes(filter.toLowerCase()) ||
+            s.symbol.toLowerCase().includes(filter.toLowerCase())
     );
 
     const buildStrategy = () =>
         createDigitStrategy({
             name: 'Market Scanner',
             markets: symbols.map(s => s.symbol),
-            rule: rangeBounceRule(setup.count, setup.use_over ? setup.over : null, setup.use_under ? setup.under : null),
+            rule: scannerRule(enabled),
+            history: SCANNER_HISTORY,
         });
 
     return (
@@ -121,14 +128,13 @@ const MarketScanner = () => {
                                     <th>{localize('Market')}</th>
                                     <th>{localize('Price')}</th>
                                     <th>{localize('Last digits')}</th>
-                                    <th>{localize('Pattern stats (100 ticks)')}</th>
-                                    <th>{localize('Over setup')}</th>
-                                    <th>{localize('Under setup')}</th>
+                                    <th>{localize('Top three digits ({{n}} ticks)', { n: STATS_WINDOW })}</th>
+                                    <th>{localize('Setup')}</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {shown.map(market => (
-                                    <ScannerRow key={market.symbol} market={market} setup={setup} />
+                                    <ScannerRow key={market.symbol} market={market} enabled={enabled} />
                                 ))}
                             </tbody>
                         </table>
@@ -144,27 +150,29 @@ const MarketScanner = () => {
                     >
                         <p className='vd-card__text'>
                             {localize(
-                                'Over setup: the last {{n}} digits are all {{o}} or lower → trade Over {{o}}. Under setup: the last {{n}} digits are all {{u}} or higher → trade Under {{u}}.',
-                                { n: setup.count, o: setup.over, u: setup.under }
+                                'The bot trades the first market that shows one of the setups switched on below. Percentages are counted over the last {{w}} ticks; "losing strength" means lower than {{l}} ticks ago.',
+                                { w: STATS_WINDOW, l: TREND_LAG }
                             )}
                         </p>
-                        <div className='vd-row'>
-                            <NumberField label={localize('Digits in a row')} value={setup.count} min={1} max={10} decimals={0} disabled={is_running} onChange={count => update({ count })} />
-                            <NumberField label={localize('Over setup digit')} value={setup.over} min={0} max={8} decimals={0} disabled={is_running} onChange={over => update({ over })} />
-                            <NumberField label={localize('Under setup digit')} value={setup.under} min={1} max={9} decimals={0} disabled={is_running} onChange={under => update({ under })} />
-                        </div>
-                        <div className='vd-row'>
-                            <label className='vd-switch'>
-                                <input type='checkbox' checked={setup.use_over} disabled={is_running || !setup.use_under} onChange={e => update({ use_over: e.target.checked })} />
+                        {SCANNER_RULES.map(rule => (
+                            <label className='vd-switch' key={rule.id}>
+                                <input
+                                    type='checkbox'
+                                    checked={enabled.includes(rule.id)}
+                                    disabled={is_running || (enabled.length === 1 && enabled[0] === rule.id)}
+                                    onChange={e => toggle(rule.id, e.target.checked)}
+                                />
                                 <span className='vd-switch__track' aria-hidden='true' />
-                                <span>{localize('Over setup')}</span>
+                                <span>
+                                    <strong>{localize(rule.name)}</strong>: {localize(rule.description)}
+                                </span>
                             </label>
-                            <label className='vd-switch'>
-                                <input type='checkbox' checked={setup.use_under} disabled={is_running || !setup.use_over} onChange={e => update({ use_under: e.target.checked })} />
-                                <span className='vd-switch__track' aria-hidden='true' />
-                                <span>{localize('Under setup')}</span>
-                            </label>
-                        </div>
+                        ))}
+                        <p className='vd-card__text'>
+                            {localize(
+                                'Each digit is random: a setup decides when the bot trades, not whether the trade wins.'
+                            )}
+                        </p>
                     </AutoSession>
                 </div>
             </div>
