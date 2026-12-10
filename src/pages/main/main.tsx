@@ -10,6 +10,7 @@ import MobileWrapper from '@/components/shared_ui/mobile-wrapper';
 import Tabs from '@/components/shared_ui/tabs/tabs';
 import TradeTypeConfirmationModal from '@/components/trade-type-confirmation-modal';
 import TradingViewModal from '@/components/trading-view-chart/trading-view-modal';
+import AiModes from '@/components/vindolar/ai-modes';
 import FloatingScanner from '@/components/vindolar/floating-scanner';
 import PulseWindow, { openPulseScanner } from '@/components/vindolar/pulse-window';
 import {
@@ -672,6 +673,7 @@ const AppWrapper = observer(() => {
             <GlobalStatus has_bot_bar={show_bot_controls} />
             <FloatingScanner lifted={show_bot_controls} beside_drawer={isDesktop && is_drawer_open} />
             <PulseWindow />
+            <AiModes />
             <Dialog
                 cancel_button_text={cancel_button_text || localize('Cancel')}
                 className='dc-dialog__wrapper--fixed'

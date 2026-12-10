@@ -12,6 +12,7 @@ import { TMarketSymbol } from '@/services/vindolar/market-data';
 import { STRATEGY_CATALOG } from '@/services/vindolar/strategy-catalog';
 import { runStrategyTest, TStrategyTestResult } from '@/services/vindolar/strategy-test-runner';
 import { localize } from '@deriv-com/translations';
+import { openAiModes } from './ai-modes';
 import { openPulseScanner } from './pulse-window';
 import './vindolar.scss';
 import '../../pages/analysis-tools/analysis-tools.scss';
@@ -342,6 +343,21 @@ const FloatingScanner = observer(({ lifted, beside_drawer }: { lifted: boolean; 
                             <small>{localize('Full scanner with auto trading, in a window you can move')}</small>
                         </span>
                         <span aria-hidden='true'>↗</span>
+                    </button>
+
+                    <button
+                        type='button'
+                        className='vd-scanner-panel__pulse'
+                        onClick={() => {
+                            openAiModes();
+                            setOpen(false);
+                        }}
+                    >
+                        <span>
+                            <strong>{localize('Scan & trade')}</strong>
+                            <small>{localize('Auto Printer, Smart Scanner and Pro AI')}</small>
+                        </span>
+                        <span aria-hidden='true'>→</span>
                     </button>
 
                     <div className='vd-segmented' role='tablist'>
