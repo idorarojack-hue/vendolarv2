@@ -59,4 +59,21 @@ describe('findSignals', () => {
             digit: 7,
         });
     });
+
+    it('signals the Under 7 setup only when 7-9 fade and the top three digits are all 0-3', () => {
+        const older = repeat([7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 0, 1, 2, 0, 1, 2, 0, 1, 2, 3], 3);
+        const newer = repeat([0, 1, 2, 3, 4, 5, 6, 0, 1, 2], 6);
+        expect(findSignals(quotes([...older, ...newer]), 2)).toContainEqual({
+            rule: 'setup_under',
+            trade_type: 'over_under',
+            side_index: 1,
+            digit: 7,
+        });
+        // 7-9 weak and fading, but digit 4 is among the most frequent
+        const mixed_older = repeat([7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 0, 1, 2, 3, 4, 5, 6, 0, 1, 2], 3);
+        const mixed_newer = repeat([0, 1, 2, 3, 4, 5, 6, 0, 2, 4], 6);
+        const mixed = rules([...mixed_older, ...mixed_newer]);
+        expect(mixed).toContain('high_fading');
+        expect(mixed).not.toContain('setup_under');
+    });
 });

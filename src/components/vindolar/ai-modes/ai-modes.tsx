@@ -7,14 +7,28 @@ import { DBOT_TABS } from '@/constants/bot-contents';
 import { load } from '@/external/bot-skeleton';
 import { save_types } from '@/external/bot-skeleton/constants/save-type';
 import { useStore } from '@/hooks/useStore';
+import { getPayoutRatio } from '@/services/vindolar/trading';
 import { Localize, localize } from '@deriv-com/translations';
-import { buildBotXml, PAIRS, pickBest, scanAllMarkets, TCandidate, TPair, tradeLabel } from './scanner-engine';
+import {
+    buildBotXml,
+    MAX_RECOVERY,
+    MIN_RECOVERY,
+    nominalRatio,
+    PAIRS,
+    pickBest,
+    recoveryFactor,
+    scanAllMarkets,
+    TCandidate,
+    TPair,
+    tradeLabel,
+} from './scanner-engine';
 import './ai-modes.scss';
 
 // AI Scanner modes: Auto Printer, Smart Scanner and Pro AI. Each one scans
-// the volatility indices, picks an Over/Under trade and loads a bot for it into
-// the Bot Builder. Auto Printer and Pro AI also start the bot. Opened from the
-// floating Scanner panel with openAiModes().
+// the 1-second volatility indices, picks an Over/Under trade, loads a bot for
+// it into the Bot Builder and starts it. Auto Printer and Pro AI do that in one
+// press; Smart Scanner shows the market first. Opened from the floating
+// Scanner panel with openAiModes().
 
 const OPEN_AI_MODES_EVENT = 'vd:open-ai-modes';
 
@@ -22,19 +36,20 @@ export const openAiModes = () => document.dispatchEvent(new Event(OPEN_AI_MODES_
 
 type TView = 'menu' | 'printer' | 'smart' | 'pro';
 type TMode = Exclude<TView, 'menu'>;
-type TSettings = { stake: string; multiplier: string; take_profit: string; stop_loss: string };
+type TSettings = { stake: string; recovery: string; take_profit: string; stop_loss: string };
 type TProgress = { done: number; total: number } | null;
 
 const AUTO_TICKS = 1000;
 const DEFAULTS: Record<TMode, TSettings> = {
-    printer: { stake: '0.5', multiplier: '2', take_profit: '5', stop_loss: '10' },
-    smart: { stake: '0.5', multiplier: '2', take_profit: '5', stop_loss: '10' },
-    pro: { stake: '0.7', multiplier: '2', take_profit: '5', stop_loss: '30' },
+    printer: { stake: '0.5', recovery: '100', take_profit: '5', stop_loss: '10' },
+    smart: { stake: '0.5', recovery: '100', take_profit: '5', stop_loss: '10' },
+    pro: { stake: '0.7', recovery: '100', take_profit: '5', stop_loss: '30' },
 };
 
 const isValid = (settings: TSettings) =>
     Number(settings.stake) > 0 &&
-    Number(settings.multiplier) >= 1 &&
+    Number(settings.recovery) >= MIN_RECOVERY &&
+    Number(settings.recovery) <= MAX_RECOVERY &&
     Number(settings.take_profit) > 0 &&
     Number(settings.stop_loss) > 0;
 
@@ -85,13 +100,29 @@ const AiModes = observer(() => {
         const workspace = window.Blockly?.derivWorkspace;
         if (!workspace) throw new Error('workspace');
         const values = settings[mode];
+        const stake = Number(values.stake);
+        // Recovery is sized from the payout Deriv quotes for this trade right now.
+        let ratio = nominalRatio(candidate);
+        try {
+            const quoted = await getPayoutRatio({
+                contract_type: candidate.contract_type,
+                symbol: candidate.symbol,
+                amount: stake,
+                currency,
+                duration: 1,
+                digit: candidate.barrier,
+            });
+            if (quoted > 1) ratio = quoted;
+        } catch {
+            // No price: keep the usual payout for this trade.
+        }
         const result = await load({
             block_string: buildBotXml({
                 symbol: candidate.symbol,
                 contract_type: candidate.contract_type,
                 barrier: candidate.barrier,
-                stake: Number(values.stake),
-                multiplier: Number(values.multiplier),
+                stake,
+                recovery_factor: Number(recoveryFactor(Number(values.recovery), ratio).toFixed(4)),
                 take_profit: Number(values.take_profit),
                 stop_loss: Number(values.stop_loss),
                 currency,
@@ -107,35 +138,60 @@ const AiModes = observer(() => {
         dashboard.setActiveTab(DBOT_TABS.BOT_BUILDER);
     };
 
-    const describe = (candidate: TCandidate) =>
-        localize('{{market}}: {{trade}} ({{share}}% of scanned ticks)', {
+    const describe = (candidate: TCandidate) => {
+        const values = {
             market: candidate.name,
             trade: tradeLabel(candidate),
             share: candidate.win_share.toFixed(1),
-        });
+        };
+        return candidate.is_setup
+            ? localize('{{market}}: {{trade}} setup found ({{share}}% of scanned ticks)', values)
+            : localize('{{market}}: {{trade}} ({{share}}% of scanned ticks)', values);
+    };
     const no_data = { text: localize('No market data arrived. Check your connection and try again.'), is_error: true };
     const load_failed = { text: localize('The bot could not be loaded. Please try again.'), is_error: true };
 
-    /** Auto Printer and Pro AI: scan, load the bot and run it. */
-    const scanAndStart = async (mode: 'printer' | 'pro') => {
+    /** Says why trading cannot start yet; true when it can. */
+    const canTrade = () => {
         if (!is_logged_in) {
             setStatus({ text: localize('Log in to scan and trade.'), is_error: true });
-            return;
+            return false;
         }
         if (is_bot_running) {
             setStatus({ text: localize('Stop the running bot first.'), is_error: true });
-            return;
+            return false;
         }
         if (is_real && !real_ack) {
             setRealAck(true);
             setStatus({
                 text: localize(
-                    'You are on a real account. The bot will trade real money as soon as a market is found, and raises the stake after each loss. Press the button again to go ahead.'
+                    'You are on a real account. The bot will trade real money straight away, and raises the stake after each loss. Press the button again to go ahead.'
                 ),
                 is_error: true,
             });
-            return;
+            return false;
         }
+        return true;
+    };
+
+    /** Loads the bot for this trade, closes the dialog and presses Run. */
+    const loadAndRun = async (candidate: TCandidate, mode: TMode) => {
+        await loadBot(candidate, mode);
+        setIsOpen(false);
+        openView('menu');
+        run_panel.toggleDrawer(true);
+        run_panel.onRunButtonClick();
+        botNotification(
+            localize('{{market}}: {{trade}} bot loaded and running.', {
+                market: candidate.name,
+                trade: tradeLabel(candidate),
+            })
+        );
+    };
+
+    /** Auto Printer and Pro AI: scan, load the bot and run it. */
+    const scanAndStart = async (mode: 'printer' | 'pro') => {
+        if (!canTrade()) return;
         setIsBusy(true);
         setStatus(null);
         try {
@@ -145,17 +201,7 @@ const AiModes = observer(() => {
                 return;
             }
             botNotification(localize('Market found. {{details}}. Loading the bot…', { details: describe(best) }));
-            await loadBot(best, mode);
-            setIsOpen(false);
-            openView('menu');
-            run_panel.toggleDrawer(true);
-            run_panel.onRunButtonClick();
-            botNotification(
-                localize('{{market}}: {{trade}} bot loaded and running.', {
-                    market: best.name,
-                    trade: tradeLabel(best),
-                })
-            );
+            await loadAndRun(best, mode);
         } catch {
             setStatus(load_failed);
         } finally {
@@ -178,18 +224,10 @@ const AiModes = observer(() => {
     };
 
     const smartLoad = async () => {
-        if (!found) return;
+        if (!found || !canTrade()) return;
         setIsBusy(true);
         try {
-            await loadBot(found, 'smart');
-            botNotification(
-                localize('{{market}}: {{trade}} bot loaded. Press Run when you are ready.', {
-                    market: found.name,
-                    trade: tradeLabel(found),
-                })
-            );
-            setIsOpen(false);
-            openView('menu');
+            await loadAndRun(found, 'smart');
         } catch {
             setStatus(load_failed);
         } finally {
@@ -200,7 +238,7 @@ const AiModes = observer(() => {
     const renderSettings = (mode: TMode) => {
         const labels: Array<[keyof TSettings, string]> = [
             ['stake', localize('Base stake ({{currency}})', { currency })],
-            ['multiplier', localize('Recovery multiplier')],
+            ['recovery', localize('Recovery (% of loss, {{min}}–{{max}})', { min: MIN_RECOVERY, max: MAX_RECOVERY })],
             ['take_profit', localize('Take profit ({{currency}})', { currency })],
             ['stop_loss', localize('Stop loss ({{currency}})', { currency })],
         ];
@@ -215,7 +253,8 @@ const AiModes = observer(() => {
                             <span>{label}</span>
                             <input
                                 type='number'
-                                min={0}
+                                min={key === 'recovery' ? MIN_RECOVERY : 0}
+                                max={key === 'recovery' ? MAX_RECOVERY : undefined}
                                 step={key === 'stake' ? 0.1 : 1}
                                 value={settings[mode][key]}
                                 disabled={is_busy}
@@ -248,9 +287,9 @@ const AiModes = observer(() => {
         <>
             <p className='vd-ai-modes__intro'>
                 {mode === 'printer' ? (
-                    <Localize i18n_default_text='Scans every volatility market for the most lopsided Over or Under trade (Over 1–3, Under 6–8), loads a recovery bot for it and starts trading.' />
+                    <Localize i18n_default_text='Scans the 1-second volatility markets for the Under 7 / Over 2 setup, or failing that the most lopsided Over or Under trade (Over 1–3, Under 6–8), loads a recovery bot for it and starts trading.' />
                 ) : (
-                    <Localize i18n_default_text='Deep scan of every volatility market. The strongest Over 1 / Under 8 market loads a recovery bot and starts trading.' />
+                    <Localize i18n_default_text='Deep scan of the 1-second volatility markets. The strongest Over 1 / Under 8 market loads a recovery bot and starts trading.' />
                 )}
             </p>
             {renderSettings(mode)}
@@ -278,7 +317,7 @@ const AiModes = observer(() => {
             </button>
             {renderStatus()}
             <p className='vd-ai-modes__warning'>
-                <Localize i18n_default_text='Trading starts as soon as a market is found. Recovery multiplies the stake after every loss, so a losing run grows quickly. Scores describe past ticks and do not predict the next one. Try it on a demo account first.' />
+                <Localize i18n_default_text='Trading starts as soon as a market is found. After a loss the next stake is sized so that one win takes back the recovery share of everything lost since the last win, so stakes grow quickly in a losing run; they are held to what is left before your stop loss. Scores describe past ticks and do not predict the next one. Try it on a demo account first.' />
             </p>
         </>
     );
@@ -294,7 +333,7 @@ const AiModes = observer(() => {
                         />
                     </strong>
                     <p>
-                        <Localize i18n_default_text='Finds the market where this pair has won most often, then loads its settings into your bot.' />
+                        <Localize i18n_default_text='Finds the 1-second market where this pair has won most often. Load & run then starts a recovery bot on it straight away.' />
                     </p>
                 </div>
                 <label className='vd-ai-modes__field vd-ai-modes__field--small'>
@@ -383,7 +422,7 @@ const AiModes = observer(() => {
                     disabled={is_busy || !found || !isValid(settings.smart)}
                     onClick={smartLoad}
                 >
-                    <Localize i18n_default_text='Load scanner bot' />
+                    <Localize i18n_default_text='Load & run' />
                 </button>
             </div>
         </>
@@ -398,7 +437,7 @@ const AiModes = observer(() => {
         {
             view: 'smart',
             title: localize('Smart Scanner'),
-            text: localize('Find the best market for an Over/Under pair and load its settings into your bot.'),
+            text: localize('Find the best market for an Over/Under pair, then load and run its bot in one click.'),
         },
         {
             view: 'pro',

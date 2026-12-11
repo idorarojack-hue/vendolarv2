@@ -4,7 +4,15 @@ import { lastDigit } from './feed';
 // when its condition holds, names the trade to place. They describe what has
 // already happened; they do not predict the next tick.
 
-export type TSignalRule = 'top_high' | 'top_low' | 'even_strong' | 'low_fading' | 'high_fading' | 'three_odd';
+export type TSignalRule =
+    | 'top_high'
+    | 'top_low'
+    | 'even_strong'
+    | 'low_fading'
+    | 'high_fading'
+    | 'three_odd'
+    | 'setup_over'
+    | 'setup_under';
 export type TSignal = {
     rule: TSignalRule;
     trade_type: 'even_odd' | 'over_under';
@@ -49,9 +57,11 @@ export const findSignals = (quotes: number[], pip_size: number): TSignal[] => {
     // The three most frequent digits (and anything tied with the third) all sit in one band
     const third_share = [...shares].sort((a, b) => b - a)[2];
     const top = shares.map((share, digit) => ({ share, digit })).filter(item => item.share >= third_share);
-    if (top.every(item => item.digit >= 6)) {
+    const is_top_high = top.every(item => item.digit >= 6);
+    const is_top_low = top.every(item => item.digit <= 3);
+    if (is_top_high) {
         signals.push({ rule: 'top_high', trade_type: 'over_under', side_index: 0, digit: 5 });
-    } else if (top.every(item => item.digit <= 3)) {
+    } else if (is_top_low) {
         signals.push({ rule: 'top_low', trade_type: 'over_under', side_index: 1, digit: 4 });
     }
 
@@ -64,13 +74,24 @@ export const findSignals = (quotes: number[], pip_size: number): TSignal[] => {
     }
 
     // Digits 0, 1 and 2 at or below 8% and fading → Over 2
-    if ([0, 1, 2].every(digit => shares[digit] <= 8 && isFading(digit))) {
+    const is_low_fading = [0, 1, 2].every(digit => shares[digit] <= 8 && isFading(digit));
+    if (is_low_fading) {
         signals.push({ rule: 'low_fading', trade_type: 'over_under', side_index: 0, digit: 2 });
     }
 
     // Digits 7, 8 and 9 at or below 9% and fading → Under 7
-    if ([7, 8, 9].every(digit => shares[digit] <= 9 && isFading(digit))) {
+    const is_high_fading = [7, 8, 9].every(digit => shares[digit] <= 9 && isFading(digit));
+    if (is_high_fading) {
         signals.push({ rule: 'high_fading', trade_type: 'over_under', side_index: 1, digit: 7 });
+    }
+
+    // The full Under setup: 7, 8 and 9 weak and fading AND the three most
+    // frequent digits all in 0-3 → Under 7. The Over setup is its mirror.
+    if (is_high_fading && is_top_low) {
+        signals.push({ rule: 'setup_under', trade_type: 'over_under', side_index: 1, digit: 7 });
+    }
+    if (is_low_fading && is_top_high) {
+        signals.push({ rule: 'setup_over', trade_type: 'over_under', side_index: 0, digit: 2 });
     }
 
     return signals;
