@@ -24,26 +24,33 @@ import {
 } from './scanner-engine';
 import './ai-modes.scss';
 
-// AI Scanner modes: Auto Printer, Smart Scanner and Pro AI. Each one scans
-// the 1-second volatility indices, picks an Over/Under trade, loads a bot for
-// it into the Bot Builder and starts it. Auto Printer and Pro AI do that in one
-// press; Smart Scanner shows the market first. Opened from the floating
+// AI Scanner: Entry Scanner and Pro AI. Both scan the 1-second volatility
+// indices for an Over/Under trade and build a recovery bot for it. Entry
+// Scanner shows the market first, then loads the bot into the Bot Builder and
+// starts it; Pro AI scans, starts it and shows the session until it stops. Opened from the floating
 // Scanner panel with openAiModes().
 
 const OPEN_AI_MODES_EVENT = 'vd:open-ai-modes';
 
 export const openAiModes = () => document.dispatchEvent(new Event(OPEN_AI_MODES_EVENT));
 
-type TView = 'menu' | 'printer' | 'smart' | 'pro';
+type TView = 'menu' | 'entry' | 'pro';
 type TMode = Exclude<TView, 'menu'>;
 type TSettings = { stake: string; recovery: string; take_profit: string; stop_loss: string };
 type TProgress = { done: number; total: number } | null;
+type TSession = {
+    candidate: TCandidate;
+    stake: number;
+    take_profit: number;
+    stop_loss: number;
+    /** Run panel totals when the session started; the session shows the change since then. */
+    base: { won: number; lost: number; profit: number };
+};
 
 const AUTO_TICKS = 1000;
 const DEFAULTS: Record<TMode, TSettings> = {
-    printer: { stake: '0.5', recovery: '100', take_profit: '5', stop_loss: '10' },
-    smart: { stake: '0.5', recovery: '100', take_profit: '5', stop_loss: '10' },
-    pro: { stake: '0.7', recovery: '100', take_profit: '5', stop_loss: '30' },
+    entry: { stake: '0.5', recovery: '100', take_profit: '5', stop_loss: '10' },
+    pro: { stake: '0.5', recovery: '100', take_profit: '5', stop_loss: '10' },
 };
 
 const isValid = (settings: TSettings) =>
@@ -53,19 +60,66 @@ const isValid = (settings: TSettings) =>
     Number(settings.take_profit) > 0 &&
     Number(settings.stop_loss) > 0;
 
+const svg_props = {
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 1.6,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    'aria-hidden': true,
+};
+
+const ScanIcon = () => (
+    <svg {...svg_props}>
+        <path d='M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2' />
+        <circle cx='11.5' cy='11.5' r='3' />
+        <path d='m14 14 2.5 2.5' />
+    </svg>
+);
+
+const BrainIcon = () => (
+    <svg {...svg_props}>
+        <path d='M10 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 3 3V4Z' />
+        <path d='M10 8h4l2-2h3M10 12h9M10 16h4l2 2h3' />
+    </svg>
+);
+
+const BotIcon = () => (
+    <svg {...svg_props}>
+        <rect x='5' y='9' width='14' height='10' rx='2.5' />
+        <path d='M12 9V6M9.5 13.5v1.5M14.5 13.5v1.5M3 13v3M21 13v3' />
+        <circle cx='12' cy='5' r='1' />
+    </svg>
+);
+
+const SparkIcon = () => (
+    <svg {...svg_props}>
+        <path d='M11 4l1.6 4.4L17 10l-4.4 1.6L11 16l-1.6-4.4L5 10l4.4-1.6L11 4ZM18 15l.7 1.8 1.8.7-1.8.7L18 20l-.7-1.8-1.8-.7 1.8-.7L18 15Z' />
+    </svg>
+);
+
+const CloseIcon = () => (
+    <svg {...svg_props}>
+        <path d='M6 6l12 12M18 6 6 18' />
+    </svg>
+);
+
 const AiModes = observer(() => {
-    const { dashboard, run_panel, client } = useStore();
+    const { dashboard, run_panel, client, transactions } = useStore();
     const [is_open, setIsOpen] = React.useState(false);
     const [view, setView] = React.useState<TView>('menu');
+    const [help, setHelp] = React.useState<TMode | null>(null);
     const [settings, setSettings] = React.useState(DEFAULTS);
     const [progress, setProgress] = React.useState<TProgress>(null);
     const [is_busy, setIsBusy] = React.useState(false);
     const [status, setStatus] = React.useState<{ text: string; is_error?: boolean } | null>(null);
     const [real_ack, setRealAck] = React.useState(false);
+    const [session, setSession] = React.useState<TSession | null>(null);
 
-    // Smart Scanner
+    // Entry Scanner
     const [pair, setPair] = React.useState<TPair>(1);
-    const [smart_ticks, setSmartTicks] = React.useState('3000');
+    const [entry_ticks, setEntryTicks] = React.useState('3000');
     const [found, setFound] = React.useState<TCandidate | null>(null);
 
     const is_logged_in = !!client?.is_logged_in;
@@ -83,11 +137,16 @@ const AiModes = observer(() => {
         setView(next);
         setStatus(null);
         setProgress(null);
+        setHelp(null);
     };
     const close = () => {
         if (is_busy) return;
         setIsOpen(false);
-        openView('menu');
+        // A running Pro AI session is still there when the dialog is opened again.
+        if (!(session && is_bot_running)) {
+            setSession(null);
+            openView('menu');
+        }
     };
 
     const scan = async (pairs: TPair[], tick_count: number) => {
@@ -150,6 +209,7 @@ const AiModes = observer(() => {
     };
     const no_data = { text: localize('No market data arrived. Check your connection and try again.'), is_error: true };
     const load_failed = { text: localize('The bot could not be loaded. Please try again.'), is_error: true };
+    const stop_first = { text: localize('Stop the running bot first.'), is_error: true };
 
     /** Says why trading cannot start yet; true when it can. */
     const canTrade = () => {
@@ -158,7 +218,7 @@ const AiModes = observer(() => {
             return false;
         }
         if (is_bot_running) {
-            setStatus({ text: localize('Stop the running bot first.'), is_error: true });
+            setStatus(stop_first);
             return false;
         }
         if (is_real && !real_ack) {
@@ -174,34 +234,40 @@ const AiModes = observer(() => {
         return true;
     };
 
-    /** Loads the bot for this trade, closes the dialog and presses Run. */
-    const loadAndRun = async (candidate: TCandidate, mode: TMode) => {
-        await loadBot(candidate, mode);
-        setIsOpen(false);
-        openView('menu');
-        run_panel.toggleDrawer(true);
-        run_panel.onRunButtonClick();
-        botNotification(
-            localize('{{market}}: {{trade}} bot loaded and running.', {
-                market: candidate.name,
-                trade: tradeLabel(candidate),
-            })
-        );
-    };
-
-    /** Auto Printer and Pro AI: scan, load the bot and run it. */
-    const scanAndStart = async (mode: 'printer' | 'pro') => {
+    /**
+     * Pro AI: scan, load the bot, run it and show the session. A market showing
+     * the full Under 7 / Over 2 setup comes first; without one it takes the most
+     * lopsided Over 1-3 / Under 6-8 trade.
+     */
+    const scanAndStart = async () => {
         if (!canTrade()) return;
         setIsBusy(true);
         setStatus(null);
         try {
-            const best = await scan(mode === 'pro' ? [1] : PAIRS, AUTO_TICKS);
+            const best = await scan(PAIRS, AUTO_TICKS);
             if (!best) {
                 setStatus(no_data);
                 return;
             }
-            botNotification(localize('Market found. {{details}}. Loading the bot…', { details: describe(best) }));
-            await loadAndRun(best, mode);
+            await loadBot(best, 'pro');
+            const { won_contracts, lost_contracts, total_profit } = transactions.statistics;
+            run_panel.toggleDrawer(true);
+            run_panel.onRunButtonClick();
+            if (!run_panel.is_running) {
+                setStatus({
+                    text: localize('The bot is loaded but did not start. Press Run in the Bot Builder.'),
+                    is_error: true,
+                });
+                return;
+            }
+            setSession({
+                candidate: best,
+                stake: Number(settings.pro.stake),
+                take_profit: Number(settings.pro.take_profit),
+                stop_loss: Number(settings.pro.stop_loss),
+                base: { won: won_contracts, lost: lost_contracts, profit: total_profit },
+            });
+            botNotification(localize('Market found. {{details}}. The bot is running.', { details: describe(best) }));
         } catch {
             setStatus(load_failed);
         } finally {
@@ -210,12 +276,12 @@ const AiModes = observer(() => {
         }
     };
 
-    const smartScan = async () => {
+    const entryScan = async () => {
         setIsBusy(true);
         setFound(null);
         setStatus(null);
-        const tick_count = Math.min(5000, Math.max(100, Math.round(Number(smart_ticks)) || 3000));
-        setSmartTicks(String(tick_count));
+        const tick_count = Math.min(5000, Math.max(100, Math.round(Number(entry_ticks)) || 3000));
+        setEntryTicks(String(tick_count));
         const best = await scan([pair], tick_count);
         setFound(best);
         setStatus(best ? { text: localize('Best match: {{details}}.', { details: describe(best) }) } : no_data);
@@ -223,11 +289,22 @@ const AiModes = observer(() => {
         setIsBusy(false);
     };
 
-    const smartLoad = async () => {
+    /** Entry Scanner: puts the bot for the found market in the Bot Builder and starts it at once. */
+    const entryLoad = async () => {
         if (!found || !canTrade()) return;
         setIsBusy(true);
         try {
-            await loadAndRun(found, 'smart');
+            await loadBot(found, 'entry');
+            run_panel.toggleDrawer(true);
+            run_panel.onRunButtonClick();
+            setIsOpen(false);
+            openView('menu');
+            botNotification(
+                localize('{{market}}: {{trade}} bot loaded and running.', {
+                    market: found.name,
+                    trade: tradeLabel(found),
+                })
+            );
         } catch {
             setStatus(load_failed);
         } finally {
@@ -235,42 +312,9 @@ const AiModes = observer(() => {
         }
     };
 
-    const renderSettings = (mode: TMode) => {
-        const labels: Array<[keyof TSettings, string]> = [
-            ['stake', localize('Base stake ({{currency}})', { currency })],
-            ['recovery', localize('Recovery (% of loss, {{min}}–{{max}})', { min: MIN_RECOVERY, max: MAX_RECOVERY })],
-            ['take_profit', localize('Take profit ({{currency}})', { currency })],
-            ['stop_loss', localize('Stop loss ({{currency}})', { currency })],
-        ];
-        return (
-            <>
-                <h4 className='vd-ai-modes__section'>
-                    <Localize i18n_default_text='Session settings' />
-                </h4>
-                <div className='vd-ai-modes__grid'>
-                    {labels.map(([key, label]) => (
-                        <label key={key} className='vd-ai-modes__field'>
-                            <span>{label}</span>
-                            <input
-                                type='number'
-                                min={key === 'recovery' ? MIN_RECOVERY : 0}
-                                max={key === 'recovery' ? MAX_RECOVERY : undefined}
-                                step={key === 'stake' ? 0.1 : 1}
-                                value={settings[mode][key]}
-                                disabled={is_busy}
-                                onChange={e =>
-                                    setSettings(previous => ({
-                                        ...previous,
-                                        [mode]: { ...previous[mode], [key]: e.target.value },
-                                    }))
-                                }
-                            />
-                        </label>
-                    ))}
-                </div>
-            </>
-        );
-    };
+    const progress_text = progress
+        ? localize('Scanning ({{done}}/{{total}})…', { done: progress.done, total: progress.total || '…' })
+        : '';
 
     const renderStatus = () =>
         status && (
@@ -279,176 +323,417 @@ const AiModes = observer(() => {
             </p>
         );
 
-    const progress_text = progress
-        ? localize('Scanning ({{done}}/{{total}})…', { done: progress.done, total: progress.total || '…' })
-        : '';
+    const renderMenu = () => {
+        const cards: Array<{
+            mode: TMode;
+            icon: React.ReactNode;
+            title: string;
+            text: string;
+            tags: string[];
+            help: string;
+        }> = [
+            {
+                mode: 'entry',
+                icon: <ScanIcon />,
+                title: localize('Entry Scanner'),
+                text: localize('Find a market and load its settings into your bot.'),
+                tags: [localize('Market scan'), localize('Bot setup')],
+                help: localize(
+                    'Scans the 1-second volatility markets for the Over/Under pair you choose and shows where it has won most often. Load Scanner Bot puts a recovery bot for that market in the Bot Builder and starts it at once, raising the stake after each loss. Scores describe past ticks and do not predict the next one.'
+                ),
+            },
+            {
+                mode: 'pro',
+                icon: <BrainIcon />,
+                title: localize('Pro AI'),
+                text: localize('Scan eligible markets and execute trades with automatic recovery selection.'),
+                tags: [localize('Auto trade'), localize('Session limits')],
+                help: localize(
+                    'Scans the 1-second volatility markets for the Under 7 / Over 2 setup (7, 8, 9 weak and fading with the three most frequent digits in 0–3, or its mirror). If no market shows it, it takes the most lopsided Over or Under trade (Over 1–3, Under 6–8). A recovery bot starts on that trade at once. After a loss the next stake is sized to win back what was lost, so stakes grow quickly in a losing run; they are held to what is left before your stop loss. Scores describe past ticks and do not predict the next one. Try it on a demo account first.'
+                ),
+            },
+        ];
+        return (
+            <>
+                <div className='vd-ai-modes__menu-head'>
+                    <h3>
+                        <Localize i18n_default_text='AI Scanner' />
+                    </h3>
+                    <button type='button' className='vd-ai-modes__x' aria-label={localize('Close')} onClick={close}>
+                        <CloseIcon />
+                    </button>
+                </div>
+                <div className='vd-ai-modes__choices'>
+                    {cards.map((card, index) => (
+                        <div
+                            key={card.mode}
+                            role='button'
+                            tabIndex={0}
+                            className={classNames('vd-ai-modes__choice', `vd-ai-modes__choice--${card.mode}`)}
+                            onClick={() => openView(card.mode)}
+                            onKeyDown={e => {
+                                if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+                                e.preventDefault();
+                                openView(card.mode);
+                            }}
+                        >
+                            <span className='vd-ai-modes__art' aria-hidden='true' />
+                            <button
+                                type='button'
+                                className='vd-ai-modes__help'
+                                aria-label={localize('About {{name}}', { name: card.title })}
+                                aria-expanded={help === card.mode}
+                                onClick={e => {
+                                    e.stopPropagation();
+                                    setHelp(help === card.mode ? null : card.mode);
+                                }}
+                            >
+                                ?
+                            </button>
+                            <span className='vd-ai-modes__badge'>
+                                {card.icon}
+                                <b>{`0${index + 1}`}</b>
+                            </span>
+                            <strong>{card.title}</strong>
+                            <p>{help === card.mode ? card.help : card.text}</p>
+                            {help !== card.mode && (
+                                <span className='vd-ai-modes__tags'>
+                                    {card.tags.map(tag => (
+                                        <em key={tag}>{tag}</em>
+                                    ))}
+                                </span>
+                            )}
+                        </div>
+                    ))}
+                </div>
+            </>
+        );
+    };
 
-    const renderAuto = (mode: 'printer' | 'pro') => (
+    const renderEntry = () => (
         <>
-            <p className='vd-ai-modes__intro'>
-                {mode === 'printer' ? (
-                    <Localize i18n_default_text='Scans the 1-second volatility markets for the Under 7 / Over 2 setup, or failing that the most lopsided Over or Under trade (Over 1–3, Under 6–8), loads a recovery bot for it and starts trading.' />
-                ) : (
-                    <Localize i18n_default_text='Deep scan of the 1-second volatility markets. The strongest Over 1 / Under 8 market loads a recovery bot and starts trading.' />
-                )}
-            </p>
-            {renderSettings(mode)}
-            <button
-                type='button'
-                className='vd-ai-modes__start'
-                disabled={is_busy || !isValid(settings[mode])}
-                onClick={() => scanAndStart(mode)}
-            >
-                <i className={classNames('vd-ai-modes__play', { 'vd-ai-modes__play--busy': is_busy })} />
-                <span>
-                    <strong>
-                        {is_busy ? (
-                            <Localize i18n_default_text='Scanning markets' />
-                        ) : (
-                            <Localize i18n_default_text='Scan & start' />
-                        )}
-                    </strong>
-                    <small>
-                        {is_busy && progress_text}
-                        {!is_busy && mode === 'printer' && localize('Best Over or Under trade, with stake recovery')}
-                        {!is_busy && mode === 'pro' && localize('Strongest Over 1 / Under 8 market, with recovery')}
-                    </small>
-                </span>
-            </button>
-            {renderStatus()}
-            <p className='vd-ai-modes__warning'>
-                <Localize i18n_default_text='Trading starts as soon as a market is found. After a loss the next stake is sized so that one win takes back the recovery share of everything lost since the last win, so stakes grow quickly in a losing run; they are held to what is left before your stop loss. Scores describe past ticks and do not predict the next one. Try it on a demo account first.' />
-            </p>
-        </>
-    );
-
-    const renderSmart = () => (
-        <>
-            <div className='vd-ai-modes__card vd-ai-modes__card--row'>
-                <div>
+            <div className='vd-ai-modes__entry-head'>
+                <h3>
+                    <Localize i18n_default_text='Entry Scanner' />
+                </h3>
+                <button
+                    type='button'
+                    className='vd-ai-modes__x'
+                    aria-label={localize('Close')}
+                    disabled={is_busy}
+                    onClick={close}
+                >
+                    <CloseIcon />
+                </button>
+            </div>
+            <div className='vd-ai-modes__entry-body'>
+                <button
+                    type='button'
+                    className='vd-ai-modes__back-link'
+                    disabled={is_busy}
+                    onClick={() => openView('menu')}
+                >
+                    <Localize i18n_default_text='Back to scanner options' />
+                </button>
+                <div className='vd-ai-modes__hero'>
+                    <span className='vd-ai-modes__chip'>
+                        <SparkIcon />
+                        <Localize i18n_default_text='Recovery engine' />
+                    </span>
                     <strong>
                         <Localize
-                            i18n_default_text='Over {{over}} / Under {{under}} scanner'
+                            i18n_default_text='Over {{over}} / Under {{under}} Scanner'
                             values={{ over: pair, under: 9 - pair }}
                         />
                     </strong>
                     <p>
-                        <Localize i18n_default_text='Finds the 1-second market where this pair has won most often. Load & run then starts a recovery bot on it straight away.' />
+                        <Localize
+                            i18n_default_text='Scans Over {{over}} and Under {{under}} on the 1-second volatility markets.'
+                            values={{ over: pair, under: 9 - pair }}
+                        />
                     </p>
+                    <i aria-hidden='true'>
+                        <ScanIcon />
+                    </i>
                 </div>
-                <label className='vd-ai-modes__field vd-ai-modes__field--small'>
-                    <span>
-                        <Localize i18n_default_text='Ticks' />
-                    </span>
-                    <input
-                        type='number'
-                        min={100}
-                        max={5000}
-                        value={smart_ticks}
-                        disabled={is_busy}
-                        onChange={e => setSmartTicks(e.target.value)}
-                    />
-                </label>
-            </div>
-            <div className='vd-ai-modes__pairs' role='tablist'>
-                {PAIRS.map(item => (
-                    <button
-                        key={item}
-                        type='button'
-                        role='tab'
-                        aria-selected={pair === item}
-                        className={classNames('vd-ai-modes__pair', { 'vd-ai-modes__pair--active': pair === item })}
-                        disabled={is_busy}
-                        onClick={() => {
-                            setPair(item);
-                            setFound(null);
-                            setStatus(null);
-                        }}
-                    >
-                        <strong>{`Over${item} / Under${9 - item}`}</strong>
-                        <small>{`O${item} / U${9 - item}`}</small>
-                    </button>
-                ))}
-            </div>
-            <div className='vd-ai-modes__card vd-ai-modes__grid'>
-                <div className='vd-ai-modes__field'>
-                    <span>
-                        <Localize i18n_default_text='Selected market' />
-                    </span>
-                    <output>{found ? found.name : localize('Scan to find the best market')}</output>
+                <div className='vd-ai-modes__pairs' role='tablist'>
+                    {PAIRS.map(item => (
+                        <button
+                            key={item}
+                            type='button'
+                            role='tab'
+                            aria-selected={pair === item}
+                            className={classNames('vd-ai-modes__pair', { 'vd-ai-modes__pair--active': pair === item })}
+                            disabled={is_busy}
+                            onClick={() => {
+                                setPair(item);
+                                setFound(null);
+                                setStatus(null);
+                            }}
+                        >
+                            {`Over${item} / Under${9 - item}`}
+                        </button>
+                    ))}
                 </div>
-                <div className='vd-ai-modes__field'>
-                    <span>
-                        <Localize i18n_default_text='Trade type' />
-                    </span>
-                    <output>
-                        {found ? `${tradeLabel(found)} · ${found.win_share.toFixed(1)}%` : localize('Waiting for scan')}
-                    </output>
-                </div>
-            </div>
-            {progress && (
-                <div className='vd-ai-modes__card'>
-                    <div className='vd-ai-modes__progress-head'>
+                <div className='vd-ai-modes__panel vd-ai-modes__panel--depth'>
+                    <div className='vd-ai-modes__cell'>
                         <span>
-                            <Localize i18n_default_text='Scanning markets…' />
+                            <Localize i18n_default_text='Scan depth' />
                         </span>
-                        <strong>{`${progress.done}/${progress.total || '…'}`}</strong>
+                        <output>{entry_ticks || '—'}</output>
                     </div>
-                    <div className='vd-ai-modes__progress'>
-                        <i style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }} />
+                    <div className='vd-ai-modes__cell'>
+                        <span>
+                            <Localize i18n_default_text='Mode' />
+                        </span>
+                        <output>{`O${pair} / U${9 - pair}`}</output>
+                    </div>
+                    <label className='vd-ai-modes__ticks'>
+                        <span>
+                            <Localize i18n_default_text='Ticks' />
+                        </span>
+                        <input
+                            type='number'
+                            min={100}
+                            max={5000}
+                            value={entry_ticks}
+                            disabled={is_busy}
+                            onChange={e => setEntryTicks(e.target.value)}
+                        />
+                    </label>
+                </div>
+                <div className='vd-ai-modes__panel vd-ai-modes__panel--result'>
+                    <div className='vd-ai-modes__labelled'>
+                        <span>
+                            <Localize i18n_default_text='Selected market' />
+                        </span>
+                        <output>{found ? found.name : localize('Scan to find the best market')}</output>
+                    </div>
+                    <div className='vd-ai-modes__labelled'>
+                        <span>
+                            <Localize i18n_default_text='Trade type' />
+                        </span>
+                        <output>
+                            {found
+                                ? `${tradeLabel(found)} · ${found.win_share.toFixed(1)}%`
+                                : localize('Waiting for scan')}
+                        </output>
                     </div>
                 </div>
-            )}
-            {found && renderSettings('smart')}
-            {renderStatus() || (
-                <p className='vd-ai-modes__status'>
-                    <Localize
-                        i18n_default_text='Ready to scan Over{{over}} / Under{{under}}.'
-                        values={{ over: pair, under: 9 - pair }}
-                    />
-                </p>
-            )}
-            <div className='vd-ai-modes__actions'>
-                <button type='button' className='vd-ai-modes__primary' disabled={is_busy} onClick={smartScan}>
-                    {is_busy && progress ? (
-                        <Localize i18n_default_text='Scanning markets…' />
-                    ) : (
-                        <Localize i18n_default_text='Scan markets' />
-                    )}
-                </button>
-                <button
-                    type='button'
-                    className='vd-ai-modes__secondary'
-                    disabled={is_busy || !found || !isValid(settings.smart)}
-                    onClick={smartLoad}
+                <div
+                    className={classNames('vd-ai-modes__note', { 'vd-ai-modes__note--error': status?.is_error })}
+                    role='status'
                 >
-                    <Localize i18n_default_text='Load & run' />
-                </button>
+                    <BotIcon />
+                    <span>{(is_busy && progress_text) || status?.text || localize('Not scanned yet')}</span>
+                    {progress && (
+                        <i style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }} />
+                    )}
+                </div>
+                <div className='vd-ai-modes__actions'>
+                    <button type='button' className='vd-ai-modes__scan' disabled={is_busy} onClick={entryScan}>
+                        <ScanIcon />
+                        {is_busy && progress ? (
+                            <Localize i18n_default_text='Scanning…' />
+                        ) : (
+                            <Localize i18n_default_text='Scan Markets' />
+                        )}
+                    </button>
+                    <button
+                        type='button'
+                        className='vd-ai-modes__load'
+                        disabled={is_busy || !found}
+                        onClick={entryLoad}
+                    >
+                        <BotIcon />
+                        <Localize i18n_default_text='Load Scanner Bot' />
+                    </button>
+                </div>
             </div>
         </>
     );
 
-    const modes: Array<{ view: TMode; title: string; text: string }> = [
-        {
-            view: 'printer',
-            title: localize('Auto Printer'),
-            text: localize('Scan markets for the best Over or Under trade and start a recovery bot on it.'),
-        },
-        {
-            view: 'smart',
-            title: localize('Smart Scanner'),
-            text: localize('Find the best market for an Over/Under pair, then load and run its bot in one click.'),
-        },
-        {
-            view: 'pro',
-            title: localize('Pro AI'),
-            text: localize('Deep scan that picks the strongest Over 1 / Under 8 market and trades it for you.'),
-        },
-    ];
+    const renderOrb = (title: string, text: string, is_live: boolean) => (
+        <div className={classNames('vd-ai-modes__orb-wrap', { 'vd-ai-modes__orb-wrap--live': is_live })}>
+            <div className='vd-ai-modes__orb'>
+                <strong>{title}</strong>
+                <small>{text}</small>
+            </div>
+        </div>
+    );
+
+    const renderProSetup = () => {
+        const labels: Array<[keyof TSettings, string]> = [
+            ['stake', localize('Stake ({{currency}})', { currency })],
+            ['recovery', localize('Recovery % ({{min}}–{{max}})', { min: MIN_RECOVERY, max: MAX_RECOVERY })],
+            ['take_profit', localize('Take profit ({{currency}})', { currency })],
+            ['stop_loss', localize('Stop loss ({{currency}})', { currency })],
+        ];
+        return (
+            <>
+                <fieldset className='vd-ai-modes__fieldset' disabled={is_busy}>
+                    <legend>
+                        <Localize i18n_default_text='Session settings' />
+                    </legend>
+                    {labels.map(([key, label]) => (
+                        <label key={key} className='vd-ai-modes__input'>
+                            <span>{label}</span>
+                            <input
+                                type='number'
+                                min={key === 'recovery' ? MIN_RECOVERY : 0}
+                                max={key === 'recovery' ? MAX_RECOVERY : undefined}
+                                step={key === 'stake' ? 0.1 : 1}
+                                value={settings.pro[key]}
+                                onChange={e =>
+                                    setSettings(previous => ({
+                                        ...previous,
+                                        pro: { ...previous.pro, [key]: e.target.value },
+                                    }))
+                                }
+                            />
+                        </label>
+                    ))}
+                </fieldset>
+                {is_busy
+                    ? renderOrb(localize('Scanning'), progress_text, true)
+                    : renderOrb(localize('Pro AI'), localize('1-second Volatility indices'), false)}
+                <p className='vd-ai-modes__caption'>
+                    <Localize i18n_default_text='Under 7 / Over 2 setup first' />
+                </p>
+                {renderStatus()}
+                <button
+                    type='button'
+                    className='vd-ai-modes__go'
+                    disabled={is_busy || !isValid(settings.pro)}
+                    onClick={scanAndStart}
+                >
+                    {is_busy ? (
+                        <Localize i18n_default_text='Scanning markets…' />
+                    ) : (
+                        <Localize i18n_default_text='Scan & start' />
+                    )}
+                </button>
+            </>
+        );
+    };
+
+    const renderProSession = (active: TSession) => {
+        const { won_contracts, lost_contracts, total_profit } = transactions.statistics;
+        const wins = Math.max(0, won_contracts - active.base.won);
+        const losses = Math.max(0, lost_contracts - active.base.lost);
+        const profit = total_profit - active.base.profit;
+        const tp_share = Math.min(100, Math.max(0, (profit / active.take_profit) * 100));
+        const sl_share = Math.min(100, Math.max(0, (-profit / active.stop_loss) * 100));
+        const trade = tradeLabel(active.candidate);
+        return (
+            <>
+                {renderOrb(
+                    is_bot_running ? localize('Trading') : localize('Stopped'),
+                    localize('Primary: {{trade}} · {{stake}} {{currency}}', {
+                        trade,
+                        stake: active.stake.toFixed(2),
+                        currency,
+                    }),
+                    is_bot_running
+                )}
+                <p className='vd-ai-modes__caption'>
+                    {`${active.candidate.name} / ${trade}`}
+                    {active.candidate.is_setup && ` · ${localize('setup found')}`}
+                </p>
+                <div className='vd-ai-modes__stats'>
+                    <div>
+                        <span>
+                            <Localize i18n_default_text='Wins' />
+                        </span>
+                        <strong>{wins}</strong>
+                    </div>
+                    <div>
+                        <span>
+                            <Localize i18n_default_text='Losses' />
+                        </span>
+                        <strong className='vd-ai-modes__bad'>{losses}</strong>
+                    </div>
+                    <div>
+                        <span>
+                            <Localize i18n_default_text='Profit / Loss' />
+                        </span>
+                        <strong className={classNames({ 'vd-ai-modes__bad': profit < 0 })}>
+                            {`${profit.toFixed(2)} ${currency}`}
+                        </strong>
+                    </div>
+                    <div className='vd-ai-modes__limit'>
+                        <span>{`TP ${active.take_profit} ${currency}`}</span>
+                        <b>{`${Math.round(tp_share)}%`}</b>
+                        <i>
+                            <u style={{ width: `${tp_share}%` }} />
+                        </i>
+                    </div>
+                    <div className='vd-ai-modes__limit vd-ai-modes__limit--loss'>
+                        <span>{`SL ${active.stop_loss} ${currency}`}</span>
+                        <b>{`${Math.round(sl_share)}%`}</b>
+                        <i>
+                            <u style={{ width: `${sl_share}%` }} />
+                        </i>
+                    </div>
+                </div>
+                {is_bot_running ? (
+                    <button type='button' className='vd-ai-modes__stop' onClick={() => run_panel.onStopButtonClick()}>
+                        <i aria-hidden='true' />
+                        <Localize i18n_default_text='Stop Pro AI' />
+                    </button>
+                ) : (
+                    <button
+                        type='button'
+                        className='vd-ai-modes__go'
+                        onClick={() => {
+                            setSession(null);
+                            setStatus(null);
+                        }}
+                    >
+                        <Localize i18n_default_text='New session' />
+                    </button>
+                )}
+            </>
+        );
+    };
+
+    const renderPro = () => (
+        <div className='vd-ai-modes__pro'>
+            <div className='vd-ai-modes__pro-head'>
+                <span className='vd-ai-modes__pro-icon'>
+                    <BrainIcon />
+                </span>
+                <h3>
+                    Pro <b>AI</b>
+                </h3>
+                <button
+                    type='button'
+                    className='vd-ai-modes__back'
+                    disabled={is_busy || (!!session && is_bot_running)}
+                    onClick={() => {
+                        setSession(null);
+                        openView('menu');
+                    }}
+                >
+                    <Localize i18n_default_text='Back' />
+                </button>
+                <button
+                    type='button'
+                    className='vd-ai-modes__x'
+                    aria-label={localize('Close')}
+                    disabled={is_busy}
+                    onClick={close}
+                >
+                    <CloseIcon />
+                </button>
+            </div>
+            {session ? renderProSession(session) : renderProSetup()}
+        </div>
+    );
+
     const titles: Record<TView, string> = {
         menu: localize('AI Scanner'),
-        printer: localize('Auto Printer'),
-        smart: localize('Smart Scanner'),
+        entry: localize('Entry Scanner'),
         pro: localize('Pro AI'),
     };
 
@@ -458,56 +743,14 @@ const AiModes = observer(() => {
                 ReactDOM.createPortal(
                     <div className='vd-ai-modes__overlay' onClick={close}>
                         <div
-                            className='vd-ai-modes__dialog'
+                            className={classNames('vd-ai-modes__dialog', `vd-ai-modes__dialog--${view}`)}
                             role='dialog'
                             aria-label={titles[view]}
                             onClick={e => e.stopPropagation()}
                         >
-                            <div className='vd-ai-modes__header'>
-                                {view !== 'menu' && (
-                                    <button
-                                        type='button'
-                                        aria-label={localize('Back')}
-                                        disabled={is_busy}
-                                        onClick={() => openView('menu')}
-                                    >
-                                        ‹
-                                    </button>
-                                )}
-                                <h3>{titles[view]}</h3>
-                                <button type='button' aria-label={localize('Close')} disabled={is_busy} onClick={close}>
-                                    ×
-                                </button>
-                            </div>
-                            <div className='vd-ai-modes__body'>
-                                {view === 'menu' && (
-                                    <>
-                                        <p className='vd-ai-modes__intro vd-ai-modes__intro--center'>
-                                            <Localize i18n_default_text='Choose how you want to scan and trade.' />
-                                        </p>
-                                        <div className='vd-ai-modes__modes'>
-                                            {modes.map((mode, index) => (
-                                                <button
-                                                    key={mode.view}
-                                                    type='button'
-                                                    className='vd-ai-modes__mode'
-                                                    onClick={() => openView(mode.view)}
-                                                >
-                                                    <i>{index + 1}</i>
-                                                    <span>
-                                                        <strong>{mode.title}</strong>
-                                                        <small>{mode.text}</small>
-                                                    </span>
-                                                    <b aria-hidden='true'>→</b>
-                                                </button>
-                                            ))}
-                                        </div>
-                                    </>
-                                )}
-                                {view === 'printer' && renderAuto('printer')}
-                                {view === 'pro' && renderAuto('pro')}
-                                {view === 'smart' && renderSmart()}
-                            </div>
+                            {view === 'menu' && renderMenu()}
+                            {view === 'entry' && renderEntry()}
+                            {view === 'pro' && renderPro()}
                         </div>
                     </div>,
                     document.body

@@ -282,7 +282,10 @@ const FloatingScanner = observer(({ lifted, beside_drawer }: { lifted: boolean; 
                 aria-controls='vd-scanner-panel'
                 onClick={() => {
                     if (fab.consumeDrag()) return;
-                    setOpen(v => !v);
+                    // The button goes straight to the AI Scanner menu (Entry Scanner / Pro AI).
+                    // The markets panel below still opens with OPEN_SCANNER_EVENT.
+                    setOpen(false);
+                    openAiModes();
                 }}
             >
                 <span className='vd-scanner-fab__icon' aria-hidden='true'>
@@ -355,7 +358,7 @@ const FloatingScanner = observer(({ lifted, beside_drawer }: { lifted: boolean; 
                     >
                         <span>
                             <strong>{localize('Scan & trade')}</strong>
-                            <small>{localize('Auto Printer, Smart Scanner and Pro AI')}</small>
+                            <small>{localize('Entry Scanner and Pro AI')}</small>
                         </span>
                         <span aria-hidden='true'>→</span>
                     </button>
